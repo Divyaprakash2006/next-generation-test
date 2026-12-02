@@ -1,55 +1,32 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Online Assessment</title>
 
-    <link rel="stylesheet" href="quiz.css">
-
-    <script src="quiz.js" defer></script>
+    <link rel="stylesheet" href="./quiz.css">
 </head>
 
 <body>
 
-    <!-- =====================================
-         1. HEADER
-    ====================================== -->
-
+    <!-- HEADER -->
     <header class="quiz-header">
-
         <div class="header-left">
-
-            <img
-                src="./logo.svg"
-                alt="Quiz Logo"
-                class="logo"
-            >
-
+            <img src="./logo.svg" alt="Quiz Logo" class="logo">
         </div>
-
     </header>
-
 
     <main class="quiz-container">
 
-
-        <!-- =====================================
-             2. QUIZ START SCREEN
-        ====================================== -->
-
+        <!-- START SCREEN -->
         <section id="startScreen" class="quiz-box">
 
-            <h2 id="displayQuizTitle">
-                Welcome to Online Assessment
-            </h2>
+            <h2 id="testTitle">Welcome to Online Assessment</h2>
 
-            <p>
-                Read the instructions before starting your test.
-            </p>
+            <p>Read the instructions before starting your test.</p>
 
             <ul class="quiz-instructions">
                 <li>Use your registered roll number and password.</li>
@@ -58,21 +35,18 @@
                 <li>Submit all answers to complete your test.</li>
             </ul>
 
-            <button onclick="showPasswordScreen()">
+            <button type="button" onclick="showPasswordScreen()">
                 Start Test
             </button>
 
         </section>
 
 
-        <!-- =====================================
-             3. STUDENT LOGIN SCREEN
-        ====================================== -->
-
+        <!-- STUDENT LOGIN -->
         <section
             id="passwordScreen"
             class="quiz-box"
-            style="display:none;"
+            style="display:none"
         >
 
             <h2>User Login</h2>
@@ -93,26 +67,20 @@
                 autocomplete="current-password"
             >
 
-            <button onclick="verifyPassword()">
+            <button type="button" onclick="verifyPassword()">
                 Login and Start Test
             </button>
 
-            <p
-                id="passwordMessage"
-                class="message"
-            ></p>
+            <p id="passwordMessage" class="message"></p>
 
         </section>
 
 
-        <!-- =====================================
-             4. NO QUESTIONS SCREEN
-        ====================================== -->
-
+        <!-- NO QUESTIONS -->
         <section
             id="noQuestions"
             class="empty-state"
-            style="display:none;"
+            style="display:none"
         >
 
             <img
@@ -129,26 +97,35 @@
         </section>
 
 
-        <!-- =====================================
-             5. QUIZ SCREEN
-        ====================================== -->
+        <!-- QUIZ SCREEN -->
+        <section id="quizScreen" style="display:none">
+         <div id="fullscreenWarning" class="fullscreen-warning"
+     style="display:none;">
 
-        <section
-            id="quizScreen"
-            style="display:none;"
-        >
+    <div class="fullscreen-warning-content">
+        <h3>Warning!</h3>
 
+        <p>
+            Full-screen mode exited.
+            Click Resume Test to continue.
+        </p>
+
+        <button type="button" id="resumeTestButton">
+            Resume Test
+        </button>
+    </div>
+
+</div>
+            <!-- QUIZ HEADER -->
             <div class="quiz-top-bar">
 
                 <div>
-                    <h2 id="quizHeading">
-                        Online Assessment
-                    </h2>
-
+                    <div class="quiz-heading-row">
+                        <h2 id="quizHeading">Online Assessment</h2>
+                        <span id="sectionBadge" class="section-badge" style="display:none;"></span>
+                    </div>
                     <p id="studentDisplay"></p>
                 </div>
-                <!-- <h2 id="testTitle">Online Examination</h2> -->
-               
 
                 <button
                     id="cancelBtn"
@@ -161,72 +138,52 @@
             </div>
 
 
-            <!-- QUIZ LAYOUT -->
+            <!-- START PROGRAMMING TEST (shown only when both MCQ and Coding exist) -->
+            <div id="codingStartContainer" class="coding-start-container" style="display:none;">
 
+                <span class="section-bar-label">Section 1: Multiple Choice Questions (MCQ)</span>
+
+                <button
+                    type="button"
+                    id="startCodingButton"
+                    class="coding-start-button"
+                    onclick="openCodingExam()"
+                >
+                    Section 2: Coding Test &#10095;
+                </button>
+
+            </div>
+
+
+            <!-- MCQ LAYOUT -->
             <div class="quiz-layout">
 
-
-                <!-- =================================
-                     5A. QUESTION AREA
-                ================================== -->
-
+                <!-- QUESTION AREA -->
                 <div class="quiz-main">
 
                     <div class="question-header">
-
-                        <h3 id="questionNumber">
-                            Question 1
-                        </h3>
-
+                        <h3 id="questionNumber">Question 1</h3>
                     </div>
 
-
-                    <!-- QUESTION TEXT -->
-
-                    <div
-                        id="question"
-                        class="question-text"
-                    ></div>
-
-
-                    <!-- QUESTION IMAGE -->
+                    <div id="question" class="question-text"></div>
 
                     <div
                         id="questionImageContainer"
                         class="question-image-container"
-                        style="display:none;"
+                        style="display:none"
                     >
-
                         <img
                             id="questionImage"
                             src=""
                             alt="Question Image"
                         >
-
                     </div>
 
+                    <div id="options" class="options"></div>
 
-                    <!-- ANSWER OPTIONS -->
-
-                    <div
-                        id="options"
-                        class="options"
-                    ></div>
-
-
-                    <!-- FEEDBACK -->
-
-                    <p
-                        id="feedback"
-                        class="feedback"
-                    ></p>
-
-
-                    <!-- QUESTION ACTIONS -->
+                    <p id="feedback" class="feedback"></p>
 
                     <div class="question-actions">
-
-    
 
                         <button
                             id="clearBtn"
@@ -236,12 +193,12 @@
                             Clear Response
                         </button>
 
-                        <button  
+                        <button
                             id="saveNextBtn"
                             onclick="saveAndNext()"
                             disabled
                         >
-                            Save & Next
+                            Save &amp; Next
                         </button>
 
                     </div>
@@ -249,62 +206,221 @@
                 </div>
 
 
-                <!-- =================================
-                     5B. QUESTION PALETTE
-                ================================== -->
+                <!-- QUESTION PALETTE -->
+                <aside class="question-palette">
 
-              <aside class="question-palette">
+                    <div class="palette-header">
 
-    <div class="palette-header">
-        <h3>Question Palette</h3>
-        <span id="palettePageInfo">1–12 / 100</span>
-    </div>
+                        <h3>Question Palette</h3>
 
-    <div id="paletteButtons" class="palette-buttons">
-        <!-- Question numbers generated by JavaScript -->
-    </div>
+                        <span id="palettePageInfo">
+                            1–12 / 100
+                        </span>
 
-    <div class="palette-navigation">
+                    </div>
 
-        <button
-            type="button"
-            id="previousPaletteBtn"
-            onclick="previousPalettePage()">
-            &#10094;
-        </button>
+                    <div
+                        id="paletteButtons"
+                        class="palette-buttons"
+                    ></div>
 
-        <span id="palettePageNumber">1 / 9</span>
+                    <div class="palette-navigation">
 
-        <button
-            type="button"
-            id="nextPaletteBtn"
-            onclick="nextPalettePage()">
-            &#10095;
-        </button>
+                        <button
+                            type="button"
+                            id="previousPaletteBtn"
+                            onclick="previousPalettePage()"
+                        >
+                            &#10094;
+                        </button>
 
-    </div>
+                        <span id="palettePageNumber">
+                            1 / 9
+                        </span>
 
-    <div class="palette-legend">
-        <div><span class="legend-box current"></span> Current</div>
-        <div><span class="legend-box answered"></span> Answered</div>
-        <div><span class="legend-box unanswered"></span> Unanswered</div>
-    </div>
+                        <button
+                            type="button"
+                            id="nextPaletteBtn"
+                            onclick="nextPalettePage()"
+                        >
+                            &#10095;
+                        </button>
 
-</aside>
+                    </div>
+
+                    <div class="palette-legend">
+
+                        <div>
+                            <span class="legend-box current"></span>
+                            Current
+                        </div>
+
+                        <div>
+                            <span class="legend-box answered"></span>
+                            Answered
+                        </div>
+
+                        <div>
+                            <span class="legend-box unanswered"></span>
+                            Unanswered
+                        </div>
+
+                    </div>
+
+                </aside>
 
             </div>
+
+
+            <!-- PROGRAMMING EXAM -->
+                     
+<section id="codingExamSection" class="coding-exam" style="display:none;">
+
+    <!-- FIXED HEADER -->
+    <header class="coding-header">
+
+        <div class="coding-header-top">
+            <div class="coding-header-title-group">
+                <span id="codingHeaderTitle">Section 2: Coding Assessment</span>
+                <button
+                    type="button"
+                    id="backToMcqBtn"
+                    class="coding-back-button"
+                    style="display:none;"
+                    onclick="closeCodingExam()"
+                >
+                    &#10094; Section 1: MCQ
+                </button>
+            </div>
+
+            <div class="coding-timer">
+                <span>Time Remaining</span>
+                <strong id="codingTimer">30:00</strong>
+            </div>
+        </div>
+
+        <!-- QUESTION NAVIGATION -->
+        <div class="coding-navigation">
+            <div class="coding-navigation-title">
+                <strong>Questions</strong>
+                <span id="codingQuestionCount">0 Questions</span>
+            </div>
+
+            <button type="button"
+                    id="codingPreviousQuestion"
+                    class="coding-nav-arrow">
+                &#10094;
+            </button>
+
+            <div id="codingQuestionList"
+                 class="coding-question-list">
+            </div>
+
+            <button type="button"
+                    id="codingNextQuestion"
+                    class="coding-nav-arrow">
+                &#10095;
+            </button>
+        </div>
+
+    </header>
+
+    <!-- TWO COLUMN WORKSPACE -->
+    <div class="coding-main-layout">
+
+        <!-- LEFT: QUESTION PANEL -->
+        <aside class="coding-question-panel">
+
+            <div class="coding-panel-heading">
+                <h3 id="codingProblemTitle">Question 1</h3>
+                <span id="codingProblemMarks">10 Marks</span>
+            </div>
+
+            <div class="coding-question-content">
+
+    <h4>Problem Description</h4>
+    <div id="codingProblemDescription"></div>
+
+    <h4>Sample Input</h4>
+    <pre id="codingSampleInput"></pre>
+
+    <h4>Sample Output</h4>
+    <pre id="codingSampleOutput"></pre>
+
+</div>
+        </aside>
+
+        <!-- RIGHT: EDITOR AND EXECUTION -->
+        <main class="coding-editor-panel">
+
+            <div class="coding-editor-heading">
+                <h3>Code Editor</h3>
+
+                <select id="studentCodingLanguage">
+                    <option value="java">Java</option>
+                    <option value="python">Python</option>
+                    <option value="c">C</option>
+                    <option value="cpp">C++</option>
+                </select>
+            </div>
+
+            <!-- MONACO EDITOR -->
+            <div id="studentCodeEditor"></div>
+
+            <!-- CUSTOM INPUT -->
+            <div class="coding-custom-input">
+                <label for="studentCodingInput">Custom Input</label>
+
+                <textarea
+                    id="studentCodingInput"
+                    placeholder="Enter custom input..."
+                ></textarea>
+            </div>
+
+            <!-- ACTION BUTTONS -->
+            <div class="coding-action-buttons">
+
+                <button type="button" id="studentRunCode">
+                    Run Code
+                </button>
+
+                <button type="button" id="studentSubmitCode">
+                    Final Submit
+                </button>
+
+            </div>
+
+            <!-- EXECUTION OUTPUT -->
+<div class="coding-execution-panel">
+
+    <h3>Code Execution</h3>
+
+    <pre id="studentCodingOutput">Run your code to see execution output.</pre>
+
+    <!-- FINAL SUBMISSION SUMMARY -->
+    <div id="codingSubmissionResult"></div>
+
+    <!-- INDIVIDUAL TEST CASE RESULTS -->
+    <div id="codingTestCaseResults" class="coding-test-case-results">
+    </div>
+
+</div>
+        </main>
+
+    </div>
+
+</section>
+
+
 
         </section>
 
 
-        <!-- =====================================
-             6. RESULT SCREEN
-        ====================================== -->
-
+        <!-- RESULT SCREEN -->
         <section
             id="resultScreen"
             class="result-screen"
-            style="display:none;"
+            style="display:none"
         >
 
             <div class="result-card">
@@ -315,54 +431,15 @@
                     Your test has been completed.
                 </p>
 
-
-                <!-- <div class="result-details">
-
-                    <div class="result-item">
-
-                        <span>Score</span>
-
-                        <h2 id="finalScore">
-                            0 / 0
-                        </h2>
-
-                    </div>
-
-
-                    <div class="result-item">
-
-                        <span>Percentage</span>
-
-                        <h2 id="finalPercentage">
-                            0%
-                        </h2>
-
-                    </div>
-
-                </div> -->
-
-
-                <!-- THANK YOU MESSAGE -->
-
-                <div
-                    id="thankYouMessage"
-                    style="display:none;"
-                >
+                <div id="thankYouMessage" style="display:none">
 
                     <h3>Thank You!</h3>
 
-                    <p>
-                        Your answers have been submitted successfully.
-                    </p>
+                    <p>Your answers have been submitted successfully.</p>
 
                 </div>
 
-                <!-- ANSWER REVIEW -->
-
-                <div
-                    id="answerReview"
-                    style="display:none;"
-                >
+                <div id="answerReview" style="display:none">
 
                     <h3>Answer Review</h3>
 
@@ -374,37 +451,27 @@
 
         </section>
 
-
     </main>
 
 
-    <!-- =====================================
-         7. CONFIRMATION BOX
-    ====================================== -->
-
+    <!-- CONFIRMATION BOX -->
     <div
         id="confirmBox"
         class="confirm-box"
-        style="display:none;"
+        style="display:none"
     >
 
         <div class="confirm-content">
 
             <h3>Confirmation</h3>
 
-            <p id="customMessage">
-                Are you sure?
-            </p>
+            <p id="customMessage">Are you sure?</p>
 
             <div class="confirm-buttons">
 
-                <button onclick="confirmYes()">
-                    Yes
-                </button>
+                <button onclick="confirmYes()">Yes</button>
 
-                <button onclick="confirmNo()">
-                    Cancel
-                </button>
+                <button onclick="confirmNo()">Cancel</button>
 
             </div>
 
@@ -413,6 +480,14 @@
     </div>
 
 
-</body>
+    <!-- MONACO EDITOR -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
 
+    <!-- EXISTING MCQ JAVASCRIPT -->
+    <script src="./quiz.js"></script>
+
+    <!-- CODING JAVASCRIPT -->
+    <script src="./coding.js"></script>
+
+</body>
 </html>

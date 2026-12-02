@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 const API_URL = "";
 
@@ -17,16 +17,16 @@ function parseQuestionText(text) {
     const lines = text.replace(/\r/g, "").split("\n");
 
     const questionStartRegex =
-        /^\s*(?:(?:question|q)\s*)?\d+\s*[.):\-]\s*(.*)$/i;
+        /^\s*(?:(?:question|q)\s*)?\d+\s*[.):-]\s*(.*)$/i;
 
     const optionRegex =
-        /^\s*(?:\(([A-Z])\)|\[([A-Z])\]|([A-Z]))\s*[.):\-]?\s+(.+?)\s*$/i;
+        /^\s*(?:\(([A-Z])\)|\[([A-Z])\]|([A-Z]))\s*[.):-]?\s+(.+?)\s*$/i;
 
     const answerRegex =
-        /^\s*(?:CORRECT\s+ANSWER|ANSWER|ANS|KEY)\s*[:=\-]\s*(?:OPTION\s*)?([A-Z])\s*$/i;
+        /^\s*(?:CORRECT\s+ANSWER|ANSWER|ANS|KEY)\s*[:=-]\s*(?:OPTION\s*)?([A-Z])\s*$/i;
 
     const imageRegex =
-        /^\s*(?:IMAGE|IMAGE URL)\s*[:=\-]\s*(.+)$/i;
+        /^\s*(?:IMAGE|IMAGE URL)\s*[:=-]\s*(.+)$/i;
 
     // =====================================
     // 1. SPLIT QUESTIONS INTO BLOCKS
@@ -335,6 +335,167 @@ function parseQuestionText(text) {
 
 
 // ============================================
+// 1B. PARSE CODING QUESTION TEXT FORMAT
+// ============================================
+
+export function parseCodingQuestionText(text) {
+    if (!text || !text.trim()) {
+        throw new Error("Coding question format text is empty.");
+    }
+
+    const lines = text.replace(/\r/g, "").split("\n");
+    const validLanguages = ["python", "c", "cpp", "java"];
+
+    const parsed = {
+        title: "",
+        difficulty: "Easy",
+        marks: 10,
+        timeLimit: 30,
+        allowedLanguages: ["python", "c", "cpp", "java"],
+        description: "",
+        sampleInput: "",
+        sampleOutput: "",
+        testCases: []
+    };
+
+    let activeField = "";
+    let currentTestCase = null;
+
+    function appendLine(target, value) {
+        return target ? target + "\n" + value : value;
+    }
+
+    function flushTestCase() {
+        if (currentTestCase) {
+            parsed.testCases.push({
+                input: currentTestCase.input.trimEnd(),
+                expectedOutput: currentTestCase.expectedOutput.trimEnd(),
+                isHidden: currentTestCase.isHidden
+            });
+            currentTestCase = null;
+        }
+    }
+
+    for (const rawLine of lines) {
+        const headerMatch = rawLine.match(
+            /^\s*(TITLE|DIFFICULTY|MARKS|TIME|TIME_LIMIT|LANGUAGES|ALLOWED_LANGUAGES|DESCRIPTION|SAMPLE_INPUT|SAMPLE_OUTPUT|TESTCASE|INPUT|OUTPUT|EXPECTED_OUTPUT|HIDDEN)\s*:\s*(.*)$/i
+        );
+
+        if (headerMatch) {
+            const key = headerMatch[1].toUpperCase();
+            const val = headerMatch[2];
+
+            if (key === "TITLE") {
+                flushTestCase();
+                parsed.title = val.trim();
+                activeField = "title";
+            } else if (key === "DIFFICULTY") {
+                flushTestCase();
+                const norm = val.trim().toLowerCase();
+                if (norm === "medium") parsed.difficulty = "Medium";
+                else if (norm === "hard") parsed.difficulty = "Hard";
+                else parsed.difficulty = "Easy";
+                activeField = "";
+            } else if (key === "MARKS") {
+                flushTestCase();
+                parsed.marks = Math.max(1, Number(val.trim()) || 10);
+                activeField = "";
+            } else if (key === "TIME" || key === "TIME_LIMIT") {
+                flushTestCase();
+                parsed.timeLimit = Math.max(1, Number(val.trim()) || 30);
+                activeField = "";
+            } else if (key === "LANGUAGES" || key === "ALLOWED_LANGUAGES") {
+                flushTestCase();
+                const langs = val
+                    .split(/[,\s]+/)
+                    .map(s => s.trim().toLowerCase())
+                    .filter(s => validLanguages.includes(s));
+                if (langs.length > 0) {
+                    parsed.allowedLanguages = [...new Set(langs)];
+                }
+                activeField = "";
+            } else if (key === "DESCRIPTION") {
+                flushTestCase();
+                if (val.trim()) parsed.description = appendLine(parsed.description, val);
+                activeField = "description";
+            } else if (key === "SAMPLE_INPUT") {
+                flushTestCase();
+                if (val !== "") parsed.sampleInput = appendLine(parsed.sampleInput, val);
+                activeField = "sampleInput";
+            } else if (key === "SAMPLE_OUTPUT") {
+                flushTestCase();
+                if (val !== "") parsed.sampleOutput = appendLine(parsed.sampleOutput, val);
+                activeField = "sampleOutput";
+            } else if (key === "TESTCASE") {
+                flushTestCase();
+                currentTestCase = { input: "", expectedOutput: "", isHidden: false };
+                activeField = "testcase";
+            } else if (key === "INPUT") {
+                if (!currentTestCase) {
+                    currentTestCase = { input: "", expectedOutput: "", isHidden: false };
+                }
+                if (val !== "") currentTestCase.input = appendLine(currentTestCase.input, val);
+                activeField = "tcInput";
+            } else if (key === "OUTPUT" || key === "EXPECTED_OUTPUT") {
+                if (!currentTestCase) {
+                    currentTestCase = { input: "", expectedOutput: "", isHidden: false };
+                }
+                if (val !== "") {
+                    currentTestCase.expectedOutput = appendLine(currentTestCase.expectedOutput, val);
+                }
+                activeField = "tcOutput";
+            } else if (key === "HIDDEN") {
+                if (!currentTestCase) {
+                    currentTestCase = { input: "", expectedOutput: "", isHidden: true };
+                }
+                currentTestCase.isHidden = val.trim().toLowerCase() === "true";
+                activeField = "";
+            }
+            continue;
+        }
+
+        if (activeField === "description") {
+            parsed.description = appendLine(parsed.description, rawLine);
+        } else if (activeField === "sampleInput") {
+            parsed.sampleInput = appendLine(parsed.sampleInput, rawLine);
+        } else if (activeField === "sampleOutput") {
+            parsed.sampleOutput = appendLine(parsed.sampleOutput, rawLine);
+        } else if (activeField === "tcInput" && currentTestCase) {
+            currentTestCase.input = appendLine(currentTestCase.input, rawLine);
+        } else if (activeField === "tcOutput" && currentTestCase) {
+            currentTestCase.expectedOutput = appendLine(currentTestCase.expectedOutput, rawLine);
+        }
+    }
+
+    flushTestCase();
+
+    parsed.description = parsed.description.trim();
+    parsed.sampleInput = parsed.sampleInput.trim();
+    parsed.sampleOutput = parsed.sampleOutput.trim();
+
+    if (!parsed.title) {
+        throw new Error("Missing TITLE: in coding question format.");
+    }
+    if (!parsed.description) {
+        throw new Error("Missing DESCRIPTION: in coding question format.");
+    }
+    if (parsed.testCases.length === 0) {
+        if (parsed.sampleOutput) {
+            parsed.testCases.push({
+                input: parsed.sampleInput,
+                expectedOutput: parsed.sampleOutput,
+                isHidden: false
+            });
+        } else {
+            throw new Error("Add at least one TESTCASE: block (with INPUT: and OUTPUT:).");
+        }
+    }
+
+    return parsed;
+}
+
+
+// ============================================
 // 2. ADMIN DASHBOARD HOOK
 // ============================================
 
@@ -360,6 +521,23 @@ export function useAdminDashboard() {
 
     const [results, setResults] = useState([]);
 
+    const [overallResults, setOverallResults] = useState([]);
+
+    const [overallSummary, setOverallSummary] = useState({
+        totalStudents: 0,
+        appearedCount: 0,
+        notAttemptedCount: 0,
+        bothSectionsCount: 0,
+        avgOverallPercentage: 0,
+        maxMcqTotal: 0,
+        maxCodingTotal: 0,
+        activeCodingCount: 0
+    });
+
+    const [mcqQuestions, setMcqQuestions] = useState([]);
+
+    const [codingQuestions, setCodingQuestions] = useState([]);
+
     const [questionCount, setQuestionCount] = useState(0);
 
     const [reviewEnabled, setReviewEnabled] = useState(false);
@@ -375,6 +553,8 @@ export function useAdminDashboard() {
         csv: false,
         students: false,
         results: false,
+        overallResults: false,
+        codingQuestions: false,
         review: false,
         addStudent: false,
         deleteQuestions: false,
@@ -394,7 +574,7 @@ export function useAdminDashboard() {
     // 3. MESSAGE FUNCTION
     // ========================================
 
-    function showMessage(name, text, isError = false) {
+    const showMessage = useCallback(function showMessage(name, text, isError = false) {
 
         setMessages(previous => ({
             ...previous,
@@ -404,28 +584,28 @@ export function useAdminDashboard() {
             }
         }));
 
-    }
+    }, []);
 
 
     // ========================================
     // 4. LOADING FUNCTION
     // ========================================
 
-    function setLoadingValue(name, value) {
+    const setLoadingValue = useCallback(function setLoadingValue(name, value) {
 
         setLoading(previous => ({
             ...previous,
             [name]: value
         }));
 
-    }
+    }, []);
 
 
     // ========================================
     // 5. API REQUEST FUNCTION
     // ========================================
 
-    async function apiRequest(url, options = {}) {
+    const apiRequest = useCallback(async function apiRequest(url, options = {}) {
 
         const password = sessionStorage.getItem("adminPassword");
 
@@ -442,11 +622,11 @@ export function useAdminDashboard() {
             headers
         });
 
-        let data = {};
+        let data;
 
         try {
             data = await response.json();
-        } catch (error) {
+        } catch {
             data = {};
         }
 
@@ -461,7 +641,7 @@ export function useAdminDashboard() {
         }
 
         return data;
-    }
+    }, []);
 
 
     // ========================================
@@ -554,7 +734,7 @@ async function handleAdminLogin(event) {
 
                 setLoggedIn(true);
 
-            } catch (error) {
+            } catch {
 
                 sessionStorage.removeItem("adminPassword");
 
@@ -565,7 +745,7 @@ async function handleAdminLogin(event) {
 
         verifyLogin();
 
-    }, []);
+    }, [apiRequest]);
 
 
     // ========================================
@@ -584,6 +764,23 @@ async function handleAdminLogin(event) {
 
         setResults([]);
 
+        setOverallResults([]);
+
+        setOverallSummary({
+            totalStudents: 0,
+            appearedCount: 0,
+            notAttemptedCount: 0,
+            bothSectionsCount: 0,
+            avgOverallPercentage: 0,
+            maxMcqTotal: 0,
+            maxCodingTotal: 0,
+            activeCodingCount: 0
+        });
+
+        setMcqQuestions([]);
+
+        setCodingQuestions([]);
+
         setQuestionCount(0);
 
         setReviewEnabled(false);
@@ -594,36 +791,10 @@ async function handleAdminLogin(event) {
 
 
     // ========================================
-    // 9. LOAD DASHBOARD DATA
-    // ========================================
-
-    async function loadDashboardData() {
-
-        await Promise.all([
-            refreshStudents(),
-            refreshResults(),
-            refreshQuestionCount(),
-            refreshReviewSetting(),
-            fetchQuizTitle()
-        ]);
-
-    }
-
-
-    useEffect(() => {
-
-        if (loggedIn) {
-            loadDashboardData();
-        }
-
-    }, [loggedIn]);
-
-
-    // ========================================
     // 10. REFRESH STUDENTS
     // ========================================
 
-    async function refreshStudents() {
+    const refreshStudents = useCallback(async function refreshStudents() {
 
         setLoadingValue("students", true);
 
@@ -652,14 +823,14 @@ async function handleAdminLogin(event) {
             setLoadingValue("students", false);
 
         }
-    }
+    }, [apiRequest, setLoadingValue, showMessage]);
 
 
     // ========================================
-    // 11. REFRESH RESULTS
+    // 11. REFRESH RESULTS & OVERALL RESULTS
     // ========================================
 
-    async function refreshResults() {
+    const refreshResults = useCallback(async function refreshResults() {
 
         setLoadingValue("results", true);
 
@@ -688,13 +859,199 @@ async function handleAdminLogin(event) {
             setLoadingValue("results", false);
 
         }
-    }
+    }, [apiRequest, setLoadingValue, showMessage]);
+
+    const refreshOverallResults = useCallback(async function refreshOverallResults() {
+
+        setLoadingValue("overallResults", true);
+
+        try {
+
+            const data = await apiRequest(
+                "/api/admin/overall-results"
+            );
+
+            setOverallResults(
+                Array.isArray(data.results) ? data.results : []
+            );
+
+            if (data.summary) {
+                setOverallSummary(data.summary);
+            }
+
+        } catch (error) {
+
+            showMessage(
+                "results",
+                error.message,
+                true
+            );
+
+        } finally {
+
+            setLoadingValue("overallResults", false);
+
+        }
+    }, [apiRequest, setLoadingValue, showMessage]);
+
+    const refreshCodingQuestions = useCallback(async function refreshCodingQuestions() {
+
+        setLoadingValue("codingQuestions", true);
+
+        try {
+
+            const data = await apiRequest(
+                "/api/admin/coding/questions"
+            );
+
+            setCodingQuestions(
+                Array.isArray(data.questions) ? data.questions : []
+            );
+
+        } catch (error) {
+
+            showMessage(
+                "coding",
+                error.message,
+                true
+            );
+
+        } finally {
+
+            setLoadingValue("codingQuestions", false);
+
+        }
+    }, [apiRequest, setLoadingValue, showMessage]);
+
+    const refreshQuestionCount = useCallback(async function refreshQuestionCount() {
+
+        try {
+
+            const data = await apiRequest(
+                "/api/admin/questions"
+            );
+
+            const questions = Array.isArray(data.questions)
+                ? data.questions
+                : [];
+
+            setMcqQuestions(questions);
+
+            setQuestionCount(
+                data.total !== undefined
+                    ? data.total
+                    : questions.length
+            );
+
+        } catch (error) {
+
+            showMessage(
+                "questions",
+                error.message,
+                true
+            );
+
+        }
+    }, [apiRequest, showMessage]);
+
+    const refreshReviewSetting = useCallback(async function refreshReviewSetting() {
+
+        try {
+
+            const data = await apiRequest(
+                "/api/admin/review-setting"
+            );
+
+            setReviewEnabled(
+                data.reviewEnabled === true
+            );
+
+        } catch (error) {
+
+            showMessage(
+                "review",
+                error.message,
+                true
+            );
+
+        }
+    }, [apiRequest, showMessage]);
+
+    const fetchQuizTitle = useCallback(async function fetchQuizTitle() {
+
+        try {
+
+            const data = await apiRequest(
+                "/api/admin/test-title"
+            );
+
+            setQuizTitle(
+                data.testTitle || "Online Quiz"
+            );
+
+        } catch (error) {
+
+            showMessage(
+                "title",
+                error.message,
+                true
+            );
+
+        }
+
+    }, [apiRequest, showMessage]);
+
+    const loadDashboardData = useCallback(async function loadDashboardData() {
+
+        await Promise.all([
+            refreshStudents(),
+            refreshResults(),
+            refreshOverallResults(),
+            refreshQuestionCount(),
+            refreshCodingQuestions(),
+            refreshReviewSetting(),
+            fetchQuizTitle()
+        ]);
+
+    }, [
+        refreshStudents,
+        refreshResults,
+        refreshOverallResults,
+        refreshQuestionCount,
+        refreshCodingQuestions,
+        refreshReviewSetting,
+        fetchQuizTitle
+    ]);
+
+    useEffect(() => {
+
+        if (!loggedIn) return undefined;
+
+        let active = true;
+        Promise.resolve().then(() => {
+            if (active) {
+                loadDashboardData();
+            }
+        });
+
+        return () => {
+            active = false;
+        };
+
+    }, [loggedIn, loadDashboardData]);
 
     // ========================================
 // SEND EMAIL TO ONE STUDENT
 // ========================================
 
 async function handleSendResultEmail(result) {
+
+    const resultId = result._id || result.mcqResultId;
+
+    if (!resultId) {
+        showMessage("results", "No MCQ result available to email for this student.", true);
+        return;
+    }
 
     openConfirm(
         "Send quiz result email to " +
@@ -704,13 +1061,13 @@ async function handleSendResultEmail(result) {
 
             setLoading(previous => ({
                 ...previous,
-                sendingResultId: result._id
+                sendingResultId: resultId
             }));
 
             try {
 
                 const data = await apiRequest(
-                    "/api/admin/results/" + result._id + "/send-email",
+                    "/api/admin/results/" + resultId + "/send-email",
                     {
                         method: "POST"
                     }
@@ -721,7 +1078,7 @@ async function handleSendResultEmail(result) {
                     data.message || "Email sent successfully."
                 );
 
-                await refreshResults();
+                await Promise.all([refreshResults(), refreshOverallResults()]);
 
             } catch (error) {
 
@@ -731,7 +1088,7 @@ async function handleSendResultEmail(result) {
                     true
                 );
 
-                await refreshResults();
+                await Promise.all([refreshResults(), refreshOverallResults()]);
 
             } finally {
 
@@ -777,7 +1134,7 @@ function handleSendAllResultEmails() {
                     data.skipped
                 );
 
-                await refreshResults();
+                await Promise.all([refreshResults(), refreshOverallResults()]);
 
             } catch (error) {
 
@@ -797,101 +1154,9 @@ function handleSendAllResultEmails() {
 }
 
 
-    // ========================================
-    // 12. REFRESH QUESTION COUNT
-    // ========================================
-
-    async function refreshQuestionCount() {
-
-        try {
-
-            // Student questions route returns an array
-            // without exposing correct answers.
-
-            const data = await apiRequest(
-                "/api/quiz/questions"
-            );
-
-            const questions = Array.isArray(data)
-                ? data
-                : data.questions || [];
-
-            setQuestionCount(
-                data.count !== undefined
-                    ? data.count
-                    : questions.length
-            );
-
-        } catch (error) {
-
-            showMessage(
-                "questions",
-                error.message,
-                true
-            );
-
-        }
-    }
-
-
-    // ========================================
-    // 13. REFRESH REVIEW SETTING
-    // ========================================
-
-    async function refreshReviewSetting() {
-
-        try {
-
-            const data = await apiRequest(
-                "/api/admin/review-setting"
-            );
-
-            setReviewEnabled(
-                data.reviewEnabled === true
-            );
-
-        } catch (error) {
-
-            showMessage(
-                "review",
-                error.message,
-                true
-            );
-
-        }
-    }
-
-
 // ========================================
 // 14. QUIZ TITLE SETTINGS
 // ========================================
-
-// Fetch saved quiz title from MongoDB
-
-async function fetchQuizTitle() {
-
-    try {
-
-        const data = await apiRequest(
-            "/api/admin/test-title"
-        );
-
-        setQuizTitle(
-            data.testTitle || "Online Quiz"
-        );
-
-    } catch (error) {
-
-        showMessage(
-            "title",
-            error.message,
-            true
-        );
-
-    }
-
-}
-
 
 // Save quiz title to MongoDB
 
@@ -994,7 +1259,7 @@ async function saveQuizTitle() {
 
             setQuestionFile(null);
 
-            await refreshQuestionCount();
+            await Promise.all([refreshQuestionCount(), refreshOverallResults()]);
 
         } catch (error) {
 
@@ -1060,7 +1325,7 @@ async function saveQuizTitle() {
 
             setTypedQuestions("");
 
-            await refreshQuestionCount();
+            await Promise.all([refreshQuestionCount(), refreshOverallResults()]);
 
         } catch (error) {
 
@@ -1161,8 +1426,46 @@ async function saveQuizTitle() {
 
 
     // ========================================
-    // 18. DELETE ALL QUESTIONS
+    // 18. DELETE MCQ QUESTION(S)
     // ========================================
+
+    function handleDeleteMcqQuestion(question) {
+
+        openConfirm(
+            "Delete this MCQ question?\n\n" +
+            (question.question || "").slice(0, 120),
+
+            async function () {
+
+                try {
+
+                    const data = await apiRequest(
+                        "/api/admin/questions/" + question._id,
+                        {
+                            method: "DELETE"
+                        }
+                    );
+
+                    showMessage(
+                        "questions",
+                        data.message ||
+                        "MCQ question deleted."
+                    );
+
+                    await Promise.all([refreshQuestionCount(), refreshOverallResults()]);
+
+                } catch (error) {
+
+                    showMessage(
+                        "questions",
+                        error.message,
+                        true
+                    );
+
+                }
+            }
+        );
+    }
 
     function handleDeleteAllQuestions() {
 
@@ -1191,7 +1494,7 @@ async function saveQuizTitle() {
                         "All questions deleted."
                     );
 
-                    await refreshQuestionCount();
+                    await Promise.all([refreshQuestionCount(), refreshOverallResults()]);
 
                 } catch (error) {
 
@@ -1512,7 +1815,7 @@ async function handleCSVImport() {
     function handleDeleteAllResults() {
 
         openConfirm(
-            "Are you sure you want to delete all student results?",
+            "Are you sure you want to permanently delete ALL student overall results (MCQ and Coding)?",
 
             async function () {
 
@@ -1523,20 +1826,17 @@ async function handleCSVImport() {
 
                 try {
 
-                    const data = await apiRequest(
-                        "/api/admin/results",
-                        {
-                            method: "DELETE"
-                        }
-                    );
+                    await Promise.all([
+                        apiRequest("/api/admin/results", { method: "DELETE" }),
+                        apiRequest("/api/admin/coding/results/delete-all", { method: "DELETE" })
+                    ]);
 
                     showMessage(
                         "results",
-                        data.message ||
-                        "All results deleted."
+                        "All student results (MCQ and Coding) deleted successfully."
                     );
 
-                    await refreshResults();
+                    await Promise.all([refreshResults(), refreshOverallResults()]);
 
                 } catch (error) {
 
@@ -1563,7 +1863,7 @@ async function handleCSVImport() {
     // 25. CONFIRMATION MODAL
     // ========================================
 
-    function openConfirm(message, action) {
+    const openConfirm = useCallback(function openConfirm(message, action) {
 
         setConfirmMessage(message);
 
@@ -1571,7 +1871,7 @@ async function handleCSVImport() {
 
         setConfirmOpen(true);
 
-    }
+    }, []);
 
 
     function confirmYes() {
@@ -1621,6 +1921,10 @@ async function handleCSVImport() {
 
         students,
         results,
+        overallResults,
+        overallSummary,
+        mcqQuestions,
+        codingQuestions,
         questionCount,
 
         reviewEnabled,
@@ -1633,6 +1937,10 @@ async function handleCSVImport() {
         confirmOpen,
         confirmMessage,
 
+        apiRequest,
+        showMessage,
+        openConfirm,
+
         handleAdminLogin,
         handleLogout,
 
@@ -1642,6 +1950,9 @@ async function handleCSVImport() {
         handleTypedImport,
         handleQuestionPaste,
 
+        refreshQuestionCount,
+        refreshCodingQuestions,
+        handleDeleteMcqQuestion,
         handleDeleteAllQuestions,
 
         handleAddStudent,
@@ -1653,6 +1964,7 @@ async function handleCSVImport() {
 
         handleToggleReview,
         refreshResults,
+        refreshOverallResults,
         handleDeleteAllResults,
 
 

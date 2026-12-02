@@ -1,11 +1,14 @@
+/* =====================================================
+   TESTZEN - COMPLETE SERVER.JS
+   Node.js + Express + MongoDB
+===================================================== */
+
 /* =========================================
    1. IMPORT PACKAGES AND CONFIGURATION
 ========================================= */
 
-
 const dotenv = require("dotenv");
 dotenv.config();
-
 
 const express = require("express");
 const mongoose = require("mongoose");
@@ -15,8 +18,6 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
-
-dotenv.config();
 
 const app = express();
 
@@ -38,7 +39,7 @@ app.get(/^\/2026admin(?:\/.*)?$/, function (req, res, next) {
   });
 });
 
-// Existing student quiz page
+// Student quiz static files
 app.use(express.static(__dirname));
 
 app.get("/", function (req, res) {
@@ -105,6 +106,7 @@ const studentSchema = new mongoose.Schema({
     trim: true,
     uppercase: true,
   },
+
   email: {
     type: String,
     required: true,
@@ -151,19 +153,22 @@ const resultSchema = new mongoose.Schema({
     lowercase: true,
     default: "",
   },
+
   emailStatus: {
     type: String,
     enum: ["pending", "sending", "sent", "failed"],
-    default: "pending"
-},
-emailSentAt: {
+    default: "pending",
+  },
+
+  emailSentAt: {
     type: Date,
-    default: null
-},
-emailError: {
+    default: null,
+  },
+
+  emailError: {
     type: String,
-    default: ""
- },
+    default: "",
+  },
 
   score: {
     type: Number,
@@ -194,7 +199,143 @@ emailError: {
 const Result = mongoose.model("Result", resultSchema);
 
 /* =========================================
-   5. SETTINGS MODEL
+   5. CODING QUESTION MODEL
+========================================= */
+
+const codingQuestionSchema = new mongoose.Schema({
+  title: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+
+  description: {
+    type: String,
+    required: true,
+  },
+
+  allowedLanguages: {
+    type: [String],
+    default: ["python", "c", "cpp", "java"],
+  },
+
+  difficulty: {
+    type: String,
+    enum: ["Easy", "Medium", "Hard"],
+    default: "Easy",
+  },
+
+  marks: {
+    type: Number,
+    required: true,
+    min: 1,
+  },
+
+  timeLimit: {
+    type: Number,
+    default: 30,
+  },
+
+  sampleInput: {
+    type: String,
+    default: "",
+  },
+
+  sampleOutput: {
+    type: String,
+    default: "",
+  },
+
+  testCases: [
+    {
+      input: String,
+      expectedOutput: String,
+      isHidden: {
+        type: Boolean,
+        default: true,
+      },
+    },
+  ],
+
+  isActive: {
+    type: Boolean,
+    default: true,
+  },
+
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+
+const CodingQuestion = mongoose.model("CodingQuestion", codingQuestionSchema);
+
+/* =========================================
+   6. CODING RESULT MODEL
+========================================= */
+
+const codingResultSchema = new mongoose.Schema({
+  questionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "CodingQuestion",
+    required: true,
+  },
+
+  studentRollNumber: {
+    type: String,
+    default: "Unknown",
+  },
+
+  studentId: {
+    type: String,
+    default: "",
+  },
+
+  language: {
+    type: String,
+    required: true,
+  },
+
+  sourceCode: {
+    type: String,
+    required: true,
+  },
+
+  score: {
+    type: Number,
+    default: 0,
+  },
+
+  totalMarks: {
+    type: Number,
+    required: true,
+  },
+
+  passedCases: {
+    type: Number,
+    default: 0,
+  },
+
+  totalCases: {
+    type: Number,
+    default: 0,
+  },
+
+  status: {
+    type: String,
+    default: "Submitted",
+  },
+
+  submittedAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+
+const CodingResult = mongoose.model("CodingResult", codingResultSchema);
+
+/* =========================================
+   7. SETTINGS MODEL
 ========================================= */
 
 const settingSchema = new mongoose.Schema({
@@ -202,6 +343,7 @@ const settingSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+
   testTitle: {
     type: String,
     default: "Online Examination",
@@ -209,6 +351,10 @@ const settingSchema = new mongoose.Schema({
 });
 
 const Setting = mongoose.model("Setting", settingSchema);
+
+/* =========================================
+   8. API CACHE CONTROL
+========================================= */
 
 app.use("/api", function (req, res, next) {
   res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
@@ -219,7 +365,7 @@ app.use("/api", function (req, res, next) {
 });
 
 /* =========================================
-   6. ADMIN AUTHENTICATION
+   9. ADMIN AUTHENTICATION
 ========================================= */
 
 function checkAdmin(req, res, next) {
@@ -243,7 +389,7 @@ function checkAdmin(req, res, next) {
 }
 
 /* =========================================
-   7. STUDENT AUTHENTICATION
+   10. STUDENT AUTHENTICATION
 ========================================= */
 
 function checkStudent(req, res, next) {
@@ -273,7 +419,18 @@ function checkStudent(req, res, next) {
 }
 
 /* =========================================
-   CLOUDINARY CONFIGURATION
+   11. COMPILER CONFIGURATION
+========================================= */
+
+const codingLanguages = {
+  c: "c",
+  cpp: "cpp",
+  java: "java",
+  python: "python3",
+};
+
+/* =========================================
+   12. CLOUDINARY CONFIGURATION
 ========================================= */
 
 cloudinary.config({
@@ -296,7 +453,7 @@ if (
 }
 
 /* =========================================
-   CLOUDINARY IMAGE UPLOAD FUNCTION
+   13. CLOUDINARY IMAGE UPLOAD
 ========================================= */
 
 function uploadImageToCloudinary(buffer) {
@@ -321,9 +478,11 @@ function uploadImageToCloudinary(buffer) {
 
 const imageUpload = multer({
   storage: multer.memoryStorage(),
+
   limits: {
     fileSize: 5 * 1024 * 1024,
   },
+
   fileFilter: function (req, file, cb) {
     const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
@@ -335,7 +494,7 @@ const imageUpload = multer({
   },
 });
 
-app.post("/api/admin/upload-image", checkAdmin, function (req, res, next) {
+app.post("/api/admin/upload-image", checkAdmin, function (req, res) {
   imageUpload.single("image")(req, res, async function (error) {
     if (error) {
       return res.status(400).json({
@@ -359,11 +518,7 @@ app.post("/api/admin/upload-image", checkAdmin, function (req, res, next) {
         imageUrl: result.secure_url,
       });
     } catch (error) {
-      console.log("\n========== CLOUDINARY DEBUG ==========");
-      console.dir(error, { depth: 10 });
-      console.log("HTTP Status:", error.http_code);
-      console.log("Response:", error.response);
-      console.log("======================================");
+      console.error("Cloudinary upload error:", error);
 
       res.status(500).json({
         success: false,
@@ -375,12 +530,11 @@ app.post("/api/admin/upload-image", checkAdmin, function (req, res, next) {
 });
 
 /* =========================================
-   TEST TITLE APIs
+   14. TEST TITLE APIs
 ========================================= */
 
-// 1. STUDENT: GET TEST TITLE
-
-app.get("/api/quiz/test-title", async (req, res) => {
+// Student: Get test title
+app.get("/api/quiz/test-title", async function (req, res) {
   try {
     let setting = await Setting.findOne();
 
@@ -402,9 +556,8 @@ app.get("/api/quiz/test-title", async (req, res) => {
   }
 });
 
-// 2. ADMIN: GET SAVED TEST TITLE
-
-app.get("/api/admin/test-title", checkAdmin, async (req, res) => {
+// Admin: Get test title
+app.get("/api/admin/test-title", checkAdmin, async function (req, res) {
   try {
     let setting = await Setting.findOne();
 
@@ -426,13 +579,12 @@ app.get("/api/admin/test-title", checkAdmin, async (req, res) => {
   }
 });
 
-// 3. ADMIN: SAVE OR UPDATE TEST TITLE
-
-app.post("/api/admin/test-title", checkAdmin, async (req, res) => {
+// Admin: Save test title
+app.post("/api/admin/test-title", checkAdmin, async function (req, res) {
   try {
     const testTitle = req.body.testTitle;
 
-    if (!testTitle || !testTitle.trim()) {
+    if (typeof testTitle !== "string" || !testTitle.trim()) {
       return res.status(400).json({
         message: "Test title is required",
       });
@@ -473,7 +625,7 @@ app.post("/api/admin/test-title", checkAdmin, async (req, res) => {
 });
 
 /* =========================================
-   8. ADMIN LOGIN API
+   15. ADMIN LOGIN API
 ========================================= */
 
 app.post("/api/admin/login", function (req, res) {
@@ -500,7 +652,7 @@ app.post("/api/admin/login", function (req, res) {
 });
 
 /* =========================================
-   9. STUDENT LOGIN API
+   16. STUDENT LOGIN API
 ========================================= */
 
 app.post("/api/student/login", async function (req, res) {
@@ -574,7 +726,7 @@ app.post("/api/student/login", async function (req, res) {
 });
 
 /* =========================================
-   10. ADMIN: ADD ONE STUDENT
+   17. ADMIN: ADD ONE STUDENT
 ========================================= */
 
 app.post("/api/admin/students", checkAdmin, async function (req, res) {
@@ -639,7 +791,7 @@ app.post("/api/admin/students", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   11. ADMIN: IMPORT MULTIPLE STUDENTS
+   18. ADMIN: IMPORT MULTIPLE STUDENTS
 ========================================= */
 
 app.post("/api/admin/import-students", checkAdmin, async function (req, res) {
@@ -686,7 +838,7 @@ app.post("/api/admin/import-students", checkAdmin, async function (req, res) {
           message:
             "Invalid details in row " +
             (i + 1) +
-            ". Check roll number, email, and password (minimum 4 characters).",
+            ". Check roll number, email, and password.",
         });
       }
 
@@ -759,7 +911,7 @@ app.post("/api/admin/import-students", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   12. ADMIN: GET STUDENTS
+   19. ADMIN: GET STUDENTS
 ========================================= */
 
 app.get("/api/admin/students", checkAdmin, async function (req, res) {
@@ -784,7 +936,7 @@ app.get("/api/admin/students", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   13. ADMIN: DELETE STUDENT
+   20. ADMIN: DELETE STUDENT
 ========================================= */
 
 app.delete("/api/admin/students/:id", checkAdmin, async function (req, res) {
@@ -820,7 +972,7 @@ app.delete("/api/admin/students/:id", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   14. ADMIN: UPLOAD QUESTIONS
+   21. ADMIN: UPLOAD MCQ QUESTIONS
 ========================================= */
 
 app.post("/api/admin/questions", checkAdmin, async function (req, res) {
@@ -931,8 +1083,62 @@ app.post("/api/admin/questions", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   15. STUDENT: GET QUESTIONS
-   Correct answers are NOT sent to students.
+   21B. ADMIN: LIST & DELETE MCQ QUESTIONS
+========================================= */
+
+app.get("/api/admin/questions", checkAdmin, async function (req, res) {
+  try {
+    const questions = await Question.find().lean();
+
+    res.json({
+      success: true,
+      total: questions.length,
+      questions: questions,
+    });
+  } catch (error) {
+    console.error("Admin question list error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to load MCQ questions.",
+    });
+  }
+});
+
+app.delete("/api/admin/questions/:id", checkAdmin, async function (req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid question ID.",
+      });
+    }
+
+    const deleted = await Question.findByIdAndDelete(req.params.id);
+
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: "MCQ question not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "MCQ question deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Delete single question error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete MCQ question.",
+    });
+  }
+});
+
+/* =========================================
+   22. STUDENT: GET MCQ QUESTIONS
 ========================================= */
 
 app.get("/api/quiz/questions", async function (req, res) {
@@ -956,7 +1162,7 @@ app.get("/api/quiz/questions", async function (req, res) {
 });
 
 /* =========================================
-   16. STUDENT: GET ANSWER REVIEW
+   23. STUDENT: ANSWER REVIEW
 ========================================= */
 
 app.get(
@@ -992,14 +1198,14 @@ app.get(
         });
       }
 
-      return res.json({
+      res.json({
         success: true,
         feedback: result.feedback,
       });
     } catch (error) {
       console.error("Answer review error:", error);
 
-      return res.status(500).json({
+      res.status(500).json({
         success: false,
         message: "Unable to load answer review.",
       });
@@ -1008,7 +1214,1141 @@ app.get(
 );
 
 /* =========================================
-   17. ADMIN: DELETE ALL QUESTIONS
+   24. ADMIN: CREATE CODING QUESTION
+========================================= */
+
+app.post("/api/admin/coding/questions", checkAdmin, async function (req, res) {
+  try {
+    const {
+      title,
+      description,
+      allowedLanguages,
+      difficulty,
+      marks,
+      timeLimit,
+      sampleInput,
+      sampleOutput,
+      testCases,
+    } = req.body;
+
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof description !== "string" ||
+      !description.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Title and description are required.",
+      });
+    }
+
+    if (!Array.isArray(testCases) || testCases.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Add at least one test case.",
+      });
+    }
+
+    const validLanguages = ["python", "c", "cpp", "java"];
+
+    const languages = Array.isArray(allowedLanguages)
+      ? [
+          ...new Set(
+            allowedLanguages.filter(function (language) {
+              return validLanguages.includes(language);
+            }),
+          ),
+        ]
+      : [];
+
+    if (languages.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Select at least one language.",
+      });
+    }
+
+    const safeCases = [];
+
+    for (let i = 0; i < testCases.length; i++) {
+      const test = testCases[i];
+
+      if (
+        !test ||
+        typeof test.input !== "string" ||
+        typeof test.expectedOutput !== "string"
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid test case at position " + (i + 1) + ".",
+        });
+      }
+
+      safeCases.push({
+        input: test.input,
+        expectedOutput: test.expectedOutput,
+        isHidden: test.isHidden !== false,
+      });
+    }
+
+    const questionMarks = Number(marks);
+    const questionTime = Number(timeLimit);
+
+    if (!Number.isFinite(questionMarks) || questionMarks < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Marks must be at least 1.",
+      });
+    }
+
+    if (!Number.isFinite(questionTime) || questionTime < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Time limit must be at least 1 minute.",
+      });
+    }
+
+    const newQuestion = await CodingQuestion.create({
+      title: title.trim(),
+      description: description.trim(),
+      allowedLanguages: languages,
+      difficulty: difficulty || "Easy",
+      marks: questionMarks,
+      timeLimit: questionTime,
+      sampleInput: String(sampleInput || ""),
+      sampleOutput: String(sampleOutput || ""),
+      testCases: safeCases,
+      isActive: true,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Coding question created successfully.",
+      question: {
+        _id: newQuestion._id,
+        title: newQuestion.title,
+      },
+    });
+  } catch (error) {
+    console.error("Create coding question error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to create coding question.",
+    });
+  }
+});
+
+/* =========================================
+   25. ADMIN: LIST CODING QUESTIONS
+========================================= */
+
+app.get("/api/admin/coding/questions", checkAdmin, async function (req, res) {
+  try {
+    const questions = await CodingQuestion.find()
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({
+      success: true,
+      questions: questions,
+    });
+  } catch (error) {
+    console.error("Admin coding question list error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to load coding questions.",
+    });
+  }
+});
+
+/* =========================================
+   26. ADMIN: UPDATE CODING QUESTION
+========================================= */
+
+app.put(
+  "/api/admin/coding/questions/:id",
+  checkAdmin,
+  async function (req, res) {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid question ID.",
+        });
+      }
+
+      const {
+        title,
+        description,
+        allowedLanguages,
+        difficulty,
+        marks,
+        timeLimit,
+        sampleInput,
+        sampleOutput,
+        testCases,
+      } = req.body;
+
+      const validLanguages = ["python", "c", "cpp", "java"];
+
+      const languages = Array.isArray(allowedLanguages)
+        ? [
+            ...new Set(
+              allowedLanguages.filter(function (language) {
+                return validLanguages.includes(language);
+              }),
+            ),
+          ]
+        : [];
+
+      if (
+        typeof title !== "string" ||
+        !title.trim() ||
+        typeof description !== "string" ||
+        !description.trim() ||
+        languages.length === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter the required question details.",
+        });
+      }
+
+      if (!Array.isArray(testCases) || testCases.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Add at least one test case.",
+        });
+      }
+
+      const safeCases = [];
+
+      for (let i = 0; i < testCases.length; i++) {
+        const test = testCases[i];
+
+        if (
+          !test ||
+          typeof test.input !== "string" ||
+          typeof test.expectedOutput !== "string"
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid test case at position " + (i + 1) + ".",
+          });
+        }
+
+        safeCases.push({
+          input: test.input,
+          expectedOutput: test.expectedOutput,
+          isHidden: test.isHidden !== false,
+        });
+      }
+
+      const questionMarks = Number(marks);
+      const questionTime = Number(timeLimit);
+
+      if (!Number.isFinite(questionMarks) || questionMarks < 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Marks must be at least 1.",
+        });
+      }
+
+      if (!Number.isFinite(questionTime) || questionTime < 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Time limit must be at least 1 minute.",
+        });
+      }
+
+      const question = await CodingQuestion.findByIdAndUpdate(
+        req.params.id,
+        {
+          title: title.trim(),
+          description: description.trim(),
+          allowedLanguages: languages,
+          difficulty: difficulty || "Easy",
+          marks: questionMarks,
+          timeLimit: questionTime,
+          sampleInput: String(sampleInput || ""),
+          sampleOutput: String(sampleOutput || ""),
+          testCases: safeCases,
+        },
+        {
+          new: true,
+          runValidators: true,
+        },
+      );
+
+      if (!question) {
+        return res.status(404).json({
+          success: false,
+          message: "Question not found.",
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Coding question updated successfully.",
+      });
+    } catch (error) {
+      console.error("Update coding question error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Unable to update question.",
+      });
+    }
+  },
+);
+
+/* =========================================
+   27. ADMIN: DELETE CODING QUESTION
+========================================= */
+
+app.delete(
+  "/api/admin/coding/questions/:id",
+  checkAdmin,
+  async function (req, res) {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid question ID.",
+        });
+      }
+
+      const question = await CodingQuestion.findByIdAndDelete(req.params.id);
+
+      if (!question) {
+        return res.status(404).json({
+          success: false,
+          message: "Question not found.",
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Coding question deleted successfully.",
+      });
+    } catch (error) {
+      console.error("Delete coding question error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Unable to delete question.",
+      });
+    }
+  },
+);
+
+/* =========================================
+   27B. ADMIN: TOGGLE & DELETE ALL CODING QUESTIONS
+========================================= */
+
+app.patch(
+  "/api/admin/coding/questions/:id/toggle",
+  checkAdmin,
+  async function (req, res) {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid question ID.",
+        });
+      }
+
+      const question = await CodingQuestion.findById(req.params.id);
+
+      if (!question) {
+        return res.status(404).json({
+          success: false,
+          message: "Coding question not found.",
+        });
+      }
+
+      question.isActive = !question.isActive;
+      await question.save();
+
+      res.json({
+        success: true,
+        isActive: question.isActive,
+        message: question.isActive
+          ? "Coding question activated."
+          : "Coding question deactivated.",
+      });
+    } catch (error) {
+      console.error("Toggle coding question error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Unable to update coding question status.",
+      });
+    }
+  },
+);
+
+app.delete(
+  "/api/admin/coding/questions",
+  checkAdmin,
+  async function (req, res) {
+    try {
+      const result = await CodingQuestion.deleteMany({});
+
+      res.json({
+        success: true,
+        deletedCount: result.deletedCount,
+        message: "All coding questions deleted successfully.",
+      });
+    } catch (error) {
+      console.error("Delete all coding questions error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Unable to delete coding questions.",
+      });
+    }
+  },
+);
+
+/* =========================================
+   28. STUDENT: GET CODING QUESTIONS
+   Hidden test cases are not returned.
+========================================= */
+
+
+/* =========================================
+   28. STUDENT: GET CODING QUESTIONS
+   Public API - No student authorization
+   Hidden test cases are not returned.
+========================================= */
+
+app.get("/api/coding/questions", async function (req, res) {
+  try {
+    const questions = await CodingQuestion.find({
+      isActive: true,
+    })
+      .select(
+        "title description allowedLanguages difficulty marks timeLimit sampleInput sampleOutput"
+      )
+      .sort({ createdAt: 1 })
+      .lean();
+
+    res.json({
+      success: true,
+      total: questions.length,
+      questions: questions,
+    });
+  } catch (error) {
+    console.error("Student coding question error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to load coding questions.",
+    });
+  }
+});
+
+/* =========================================
+   29. STUDENT: RUN CODING PROGRAM
+========================================= */
+
+
+/* =========================================
+   29. STUDENT: RUN CODING PROGRAM
+   Runs visible test cases or custom input.
+========================================= */
+
+function normalizeCodingOutput(output) {
+  return String(output || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+app.post("/api/coding/run", checkStudent, async function (req, res) {
+  try {
+    const language = String(req.body.language || "").toLowerCase();
+    const code = req.body.code;
+    const input = req.body.input === undefined ? "" : req.body.input;
+    const questionId = req.body.questionId;
+
+    if (!codingLanguages[language]) {
+      return res.status(400).json({
+        success: false,
+        message: "Unsupported programming language."
+      });
+    }
+
+    if (typeof code !== "string" || !code.trim() || code.length > 50000) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter valid code. Maximum size is 50 KB."
+      });
+    }
+
+    if (!process.env.JOBE_API_KEY || !process.env.JOBE_API_URL) {
+      return res.status(500).json({
+        success: false,
+        message: "Compiler configuration is missing."
+      });
+    }
+
+    // If questionId is supplied, run visible test cases.
+    if (questionId) {
+      if (!mongoose.isValidObjectId(questionId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid coding question ID."
+        });
+      }
+
+      const question = await CodingQuestion.findOne({
+        _id: questionId,
+        isActive: true
+      }).lean();
+
+      if (!question) {
+        return res.status(404).json({
+          success: false,
+          message: "Coding question not found."
+        });
+      }
+
+      if (!question.allowedLanguages.includes(language)) {
+        return res.status(400).json({
+          success: false,
+          message: "This language is not allowed for this question."
+        });
+      }
+
+      const visibleCases = (question.testCases || []).filter(function (test) {
+        return test.isHidden === false;
+      });
+
+      // If there are no visible test cases, run custom input.
+      if (visibleCases.length > 0) {
+        const testResults = [];
+
+        for (let i = 0; i < visibleCases.length; i++) {
+          const test = visibleCases[i];
+
+          const execution = await executeCodingTest(
+            language,
+            code,
+            test.input || ""
+          );
+
+          const passed =
+            execution.success &&
+            normalizeCodingOutput(execution.output) ===
+            normalizeCodingOutput(test.expectedOutput);
+
+          testResults.push({
+            caseNumber: i + 1,
+            passed: passed,
+            expectedOutput: test.expectedOutput || "",
+            actualOutput: execution.output || "",
+            error: execution.error || "",
+            compileOutput: execution.compileOutput || ""
+          });
+        }
+
+        const passedCases = testResults.filter(function (test) {
+          return test.passed;
+        }).length;
+
+        res.json({
+          success: true,
+          mode: "testcases",
+          totalCases: testResults.length,
+          passedCases: passedCases,
+          failedCases: testResults.length - passedCases,
+          allPassed: passedCases === testResults.length,
+          testResults: testResults
+        });
+
+        return;
+      }
+    }
+
+    // Custom input execution.
+    if (typeof input !== "string" || input.length > 10000) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid input. Maximum size is 10 KB."
+      });
+    }
+
+    const execution = await executeCodingTest(
+      language,
+      code,
+      input
+    );
+
+    res.json({
+      success: true,
+      mode: "custom",
+      outcome: execution.outcome,
+      output: execution.output,
+      error: execution.error,
+      compileOutput: execution.compileOutput,
+      completed: execution.success
+    });
+
+  } catch (error) {
+    console.error("Coding compiler error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message || "Unable to execute the program."
+    });
+  }
+});
+
+
+/* =========================================
+   30. J O B E COMPILER HELPER
+========================================= */
+
+
+/* =========================================
+   30. JOBE COMPILER HELPER
+========================================= */
+
+async function executeCodingTest(language, code, input) {
+  const compilerResponse = await fetch(
+    process.env.JOBE_API_URL.replace(/\/+$/, "") + "/runs",
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-KEY": process.env.JOBE_API_KEY
+      },
+
+      body: JSON.stringify({
+        run_spec: {
+          language_id: codingLanguages[language],
+          sourcecode: code,
+          input: input || "",
+          parameters: {
+            cputime: 3
+          }
+        }
+      }),
+
+      signal: AbortSignal.timeout(15000)
+    }
+  );
+
+  const result = await compilerResponse.json();
+
+  if (!compilerResponse.ok) {
+    console.error("Jobe error:", result);
+    throw new Error("Compiler service request failed.");
+  }
+
+  return {
+    success: Number(result.outcome) === 15,
+    outcome: result.outcome,
+    output: result.stdout || "",
+    error: result.stderr || "",
+    compileOutput: result.cmpinfo || ""
+  };
+}
+
+/* =========================================
+   31. STUDENT: SUBMIT CODING ANSWER
+========================================= */
+
+
+/* =========================================
+   31. STUDENT: SUBMIT CODING ANSWER
+   Evaluates visible + hidden test cases.
+========================================= */
+
+
+app.post("/api/coding/submit", checkStudent, async function (req, res) {
+  try {
+    const questionId = req.body.questionId;
+    const selectedLanguage = String(req.body.language || "").toLowerCase();
+    const code = req.body.code;
+
+    if (!mongoose.isValidObjectId(questionId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid question ID."
+      });
+    }
+
+    if (!codingLanguages[selectedLanguage]) {
+      return res.status(400).json({
+        success: false,
+        message: "Unsupported programming language."
+      });
+    }
+
+    if (typeof code !== "string" || !code.trim() || code.length > 50000) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter valid code."
+      });
+    }
+
+    if (!process.env.JOBE_API_KEY || !process.env.JOBE_API_URL) {
+      return res.status(500).json({
+        success: false,
+        message: "Compiler configuration is missing."
+      });
+    }
+
+    const question = await CodingQuestion.findOne({
+      _id: questionId,
+      isActive: true
+    });
+
+    if (!question) {
+      return res.status(404).json({
+        success: false,
+        message: "Coding question not found."
+      });
+    }
+
+    if (!question.allowedLanguages.includes(selectedLanguage)) {
+      return res.status(400).json({
+        success: false,
+        message: "This language is not allowed for this question."
+      });
+    }
+
+    if (!question.testCases || question.testCases.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No test cases are configured."
+      });
+    }
+
+    // Evaluate all visible and hidden test cases
+    let passedCases = 0;
+    const testResults = [];
+
+    for (let i = 0; i < question.testCases.length; i++) {
+
+      const test = question.testCases[i];
+
+      const execution = await executeCodingTest(
+        selectedLanguage,
+        code,
+        test.input || ""
+      );
+
+      const passed =
+        execution.success &&
+        normalizeCodingOutput(execution.output) ===
+        normalizeCodingOutput(test.expectedOutput);
+
+      if (passed) {
+        passedCases++;
+      }
+
+      testResults.push({
+        caseNumber: i + 1,
+        passed: passed,
+        hidden: test.isHidden !== false
+      });
+    }
+
+    // Calculate final score
+    const totalCases = question.testCases.length;
+
+    const score = Math.round(
+      (passedCases / totalCases) * question.marks
+    );
+
+    let status = "Wrong Answer";
+
+    if (passedCases === totalCases) {
+      status = "Accepted";
+    } else if (passedCases > 0) {
+      status = "Partially Accepted";
+    }
+
+    // Get logged-in student details
+    const studentRollNumber = String(
+      req.student.rollNumber || "Unknown"
+    ).trim().toUpperCase();
+
+    const studentId = String(
+      req.student.studentId ||
+      req.student.id ||
+      req.student._id ||
+      ""
+    );
+
+    // Find and update the existing result.
+    // If no result exists, create the first result.
+    const savedResult = await CodingResult.findOneAndUpdate(
+      {
+        questionId: question._id,
+        studentRollNumber: studentRollNumber
+      },
+      {
+        $set: {
+          studentId: studentId,
+          language: selectedLanguage,
+          sourceCode: code,
+          score: score,
+          totalMarks: question.marks,
+          passedCases: passedCases,
+          totalCases: totalCases,
+          status: status,
+          submittedAt: new Date()
+        }
+      },
+      {
+        new: true,
+        upsert: true,
+        runValidators: true,
+        setDefaultsOnInsert: true
+      }
+    );
+
+    // Return the latest submission result
+    return res.json({
+      success: true,
+      message: "Latest coding submission saved successfully.",
+      resultId: savedResult._id,
+      status: savedResult.status,
+      score: savedResult.score,
+      totalMarks: savedResult.totalMarks,
+      passedCases: savedResult.passedCases,
+      totalCases: savedResult.totalCases,
+      testResults: testResults
+    });
+
+  } catch (error) {
+
+    console.error("Coding submission error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Unable to evaluate coding submission."
+    });
+  }
+});
+
+/* =========================================
+   32. ADMIN: CODING RESULTS Delete All
+========================================= */
+
+// DELETE ALL CODING RESULTS
+app.delete("/api/admin/coding/results/delete-all", checkAdmin, async function (req, res) {
+  try {
+
+    const result = await CodingResult.deleteMany({});
+
+    return res.json({
+      success: true,
+      message: "All coding results deleted successfully.",
+      deletedCount: result.deletedCount
+    });
+
+  } catch (error) {
+
+    console.error("Delete all coding results error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to delete coding results."
+    });
+
+  }
+});
+
+
+
+/* =========================================
+   32. ADMIN: CODING RESULTS
+========================================= */
+
+app.get("/api/admin/coding/results", checkAdmin, async function (req, res) {
+    try {
+
+        const results = await CodingResult.find()
+            .populate("questionId", "title marks")
+            .sort({ submittedAt: -1 })
+            .lean();
+
+        const formattedResults = results.map(function (result) {
+
+            return {
+                ...result,
+
+                // Marks
+                score: Number(result.score) || 0,
+                totalMarks: Number(result.totalMarks) || 0,
+
+                // Test cases
+                passedCases: Number(result.passedCases) || 0,
+                totalCases: Number(result.totalCases) || 0,
+
+                // Convenient display values
+                marksDisplay:
+                    (Number(result.score) || 0) +
+                    " / " +
+                    (Number(result.totalMarks) || 0),
+
+                testCasesDisplay:
+                    (Number(result.passedCases) || 0) +
+                    " / " +
+                    (Number(result.totalCases) || 0)
+            };
+
+        });
+
+        res.json({
+            success: true,
+            results: formattedResults
+        });
+
+    } catch (error) {
+
+        console.error("Coding results error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to load coding results."
+        });
+
+    }
+});
+
+/* =========================================
+   32B. ADMIN: OVERALL COMBINED RESULTS
+   Section 1 (MCQ) + Section 2 (Coding)
+========================================= */
+
+app.get("/api/admin/overall-results", checkAdmin, async function (req, res) {
+  try {
+    const [students, mcqResults, codingResults, activeCodingQuestions, mcqCount] =
+      await Promise.all([
+        Student.find().select("rollNumber email isActive").lean(),
+        Result.find().sort({ createdAt: -1 }).lean(),
+        CodingResult.find()
+          .populate("questionId", "title marks difficulty")
+          .sort({ submittedAt: -1 })
+          .lean(),
+        CodingQuestion.find({ isActive: true }).select("title marks").lean(),
+        Question.countDocuments(),
+      ]);
+
+    const activeCodingMaxMarks = activeCodingQuestions.reduce(
+      (sum, q) => sum + (Number(q.marks) || 0),
+      0,
+    );
+    const activeCodingCount = activeCodingQuestions.length;
+
+    const studentMap = new Map();
+
+    function ensureStudentEntry(rawRoll, fallbackEmail = "") {
+      const rollNumber = String(rawRoll || "UNKNOWN").trim().toUpperCase();
+      if (!studentMap.has(rollNumber)) {
+        studentMap.set(rollNumber, {
+          rollNumber,
+          email: fallbackEmail || "",
+          mcqResultId: null,
+          mcqScore: 0,
+          mcqTotal: mcqCount,
+          mcqPercentage: 0,
+          mcqAttempted: false,
+          emailStatus: "pending",
+          mcqSubmittedAt: null,
+          codingScore: 0,
+          codingTotalMarks: activeCodingMaxMarks,
+          codingPercentage: 0,
+          codingAttemptedCount: 0,
+          codingTotalQuestions: activeCodingCount,
+          codingSubmissions: [],
+          latestSubmittedAt: null,
+        });
+      }
+      const entry = studentMap.get(rollNumber);
+      if (!entry.email && fallbackEmail) {
+        entry.email = fallbackEmail;
+      }
+      return entry;
+    }
+
+    for (const st of students) {
+      ensureStudentEntry(st.rollNumber, st.email);
+    }
+
+    for (const r of mcqResults) {
+      const entry = ensureStudentEntry(r.rollNumber || r.studentName, r.email);
+      if (!entry.mcqAttempted) {
+        entry.mcqResultId = r._id;
+        entry.mcqScore = Number(r.score) || 0;
+        entry.mcqTotal = Number(r.total) || mcqCount;
+        entry.mcqPercentage = Number(r.percentage) || 0;
+        entry.mcqAttempted = true;
+        entry.emailStatus = r.emailStatus || "pending";
+        entry.mcqSubmittedAt = r.createdAt || null;
+        if (
+          r.createdAt &&
+          (!entry.latestSubmittedAt ||
+            new Date(r.createdAt) > new Date(entry.latestSubmittedAt))
+        ) {
+          entry.latestSubmittedAt = r.createdAt;
+        }
+      }
+    }
+
+    const codingMarksSeenPerStudent = new Map();
+
+    for (const cr of codingResults) {
+      const entry = ensureStudentEntry(cr.studentRollNumber);
+      const score = Number(cr.score) || 0;
+      const totalMarks = Number(cr.totalMarks) || 0;
+      entry.codingScore += score;
+      entry.codingAttemptedCount += 1;
+
+      const rollKey = entry.rollNumber;
+      codingMarksSeenPerStudent.set(
+        rollKey,
+        (codingMarksSeenPerStudent.get(rollKey) || 0) + totalMarks,
+      );
+
+      entry.codingSubmissions.push({
+        _id: cr._id,
+        questionId: cr.questionId?._id || cr.questionId,
+        questionTitle: cr.questionId?.title || "Deleted question",
+        difficulty: cr.questionId?.difficulty || "",
+        language: cr.language || "",
+        score,
+        totalMarks,
+        passedCases: Number(cr.passedCases) || 0,
+        totalCases: Number(cr.totalCases) || 0,
+        status: cr.status || "Submitted",
+        sourceCode: cr.sourceCode || "",
+        submittedAt: cr.submittedAt || null,
+      });
+
+      if (
+        cr.submittedAt &&
+        (!entry.latestSubmittedAt ||
+          new Date(cr.submittedAt) > new Date(entry.latestSubmittedAt))
+      ) {
+        entry.latestSubmittedAt = cr.submittedAt;
+      }
+    }
+
+    const maxMcqTotal =
+      mcqCount > 0
+        ? mcqCount
+        : mcqResults.reduce((max, r) => Math.max(max, Number(r.total) || 0), 0);
+
+    const overallResults = [];
+    let appearedCount = 0;
+    let bothSectionsCount = 0;
+    let totalPercentageSum = 0;
+
+    for (const entry of studentMap.values()) {
+      const seenCodingTotal =
+        codingMarksSeenPerStudent.get(entry.rollNumber) || 0;
+      const effectiveCodingTotal =
+        activeCodingMaxMarks > 0
+          ? Math.max(activeCodingMaxMarks, seenCodingTotal)
+          : seenCodingTotal;
+      const effectiveMcqTotal =
+        entry.mcqAttempted && entry.mcqTotal > 0 ? entry.mcqTotal : maxMcqTotal;
+
+      entry.mcqTotal = effectiveMcqTotal;
+      entry.codingTotalMarks = effectiveCodingTotal;
+      entry.codingPercentage =
+        effectiveCodingTotal > 0
+          ? Number(((entry.codingScore / effectiveCodingTotal) * 100).toFixed(2))
+          : 0;
+
+      const overallScore = entry.mcqScore + entry.codingScore;
+      const overallTotal = effectiveMcqTotal + effectiveCodingTotal;
+      const overallPercentage =
+        overallTotal > 0
+          ? Number(((overallScore / overallTotal) * 100).toFixed(2))
+          : 0;
+
+      const codingAttempted = entry.codingAttemptedCount > 0;
+      let status = "Not Attempted";
+      if (entry.mcqAttempted && codingAttempted) {
+        status = "Completed";
+      } else if (entry.mcqAttempted || codingAttempted) {
+        status =
+          maxMcqTotal > 0 && activeCodingMaxMarks > 0 ? "Partial" : "Completed";
+      }
+
+      if (entry.mcqAttempted || codingAttempted) {
+        appearedCount += 1;
+        totalPercentageSum += overallPercentage;
+      }
+      if (entry.mcqAttempted && codingAttempted) {
+        bothSectionsCount += 1;
+      }
+
+      overallResults.push({
+        ...entry,
+        codingAttempted,
+        overallScore,
+        overallTotal,
+        overallPercentage,
+        status,
+      });
+    }
+
+    overallResults.sort((a, b) => {
+      if (b.overallPercentage !== a.overallPercentage) {
+        return b.overallPercentage - a.overallPercentage;
+      }
+      return a.rollNumber.localeCompare(b.rollNumber);
+    });
+
+    res.json({
+      success: true,
+      summary: {
+        totalStudents: overallResults.length,
+        appearedCount,
+        notAttemptedCount: overallResults.length - appearedCount,
+        bothSectionsCount,
+        avgOverallPercentage:
+          appearedCount > 0
+            ? Number((totalPercentageSum / appearedCount).toFixed(2))
+            : 0,
+        maxMcqTotal,
+        maxCodingTotal: activeCodingMaxMarks,
+        activeCodingCount,
+      },
+      results: overallResults,
+    });
+  } catch (error) {
+    console.error("Overall results error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to load overall results.",
+    });
+  }
+});
+
+
+/* =========================================
+   33. ADMIN: CODING DEBUG
+========================================= */
+
+/* =========================================
+   34. ADMIN: DELETE ALL MCQ QUESTIONS
 ========================================= */
 
 app.delete("/api/admin/questions", checkAdmin, async function (req, res) {
@@ -1031,9 +2371,7 @@ app.delete("/api/admin/questions", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   18. STUDENT: SUBMIT QUIZ
-   Server calculates the score.
-   Unanswered questions count as incorrect.
+   35. STUDENT: SUBMIT MCQ QUIZ
 ========================================= */
 
 app.post("/api/quiz/results", checkStudent, async function (req, res) {
@@ -1102,7 +2440,6 @@ app.post("/api/quiz/results", checkStudent, async function (req, res) {
     for (const question of questions) {
       const questionId = question._id.toString();
 
-      // Missing answer is treated as unanswered.
       const selectedAnswer = answerMap.get(questionId) || "";
 
       const isCorrect =
@@ -1128,7 +2465,6 @@ app.post("/api/quiz/results", checkStudent, async function (req, res) {
 
     const rollNumber = req.student.rollNumber;
 
-    // Get the student's registered email address from MongoDB.
     const student = await Student.findById(req.student.studentId);
 
     if (!student) {
@@ -1149,10 +2485,6 @@ app.post("/api/quiz/results", checkStudent, async function (req, res) {
       feedback: feedback,
     });
 
-    // Attempt to send the email before responding.
-    // Email failure will not undo the saved quiz result.
-
-
     res.status(201).json({
       success: true,
       message: "Quiz result saved successfully.",
@@ -1172,144 +2504,172 @@ app.post("/api/quiz/results", checkStudent, async function (req, res) {
   }
 });
 
+/* =========================================
+   36. ADMIN: SEND INDIVIDUAL RESULT EMAIL
+========================================= */
 
-app.post("/api/admin/results/:id/send-email", checkAdmin, async (req, res) => {
+app.post(
+  "/api/admin/results/:id/send-email",
+  checkAdmin,
+  async function (req, res) {
     try {
-        const result = await Result.findById(req.params.id);
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid result ID.",
+        });
+      }
 
-        if (!result) {
-            return res.status(404).json({
-                success: false,
-                message: "Result not found"
-            });
-        }
+      const result = await Result.findById(req.params.id);
 
+      if (!result) {
+        return res.status(404).json({
+          success: false,
+          message: "Result not found.",
+        });
+      }
+
+      if (!result.email || !result.email.includes("@")) {
+        return res.status(400).json({
+          success: false,
+          message: "Student email not found.",
+        });
+      }
+
+      if (result.emailStatus === "sent") {
+        return res.status(400).json({
+          success: false,
+          message: "Email already sent.",
+        });
+      }
+
+      if (result.emailStatus === "sending") {
+        return res.status(409).json({
+          success: false,
+          message: "Email is already sending.",
+        });
+      }
+
+      result.emailStatus = "sending";
+      await result.save();
+
+      try {
+        await sendQuizResult(
+          result.email,
+          result.studentName,
+          result.rollNumber,
+          result.score,
+          result.total,
+          result.percentage,
+        );
+
+        result.emailStatus = "sent";
+        result.emailSentAt = new Date();
+        result.emailError = "";
+
+        await result.save();
+
+        res.json({
+          success: true,
+          message: "Email sent successfully.",
+        });
+      } catch (error) {
+        result.emailStatus = "failed";
+        result.emailError = error.message;
+
+        await result.save();
+
+        res.status(500).json({
+          success: false,
+          message: error.message,
+        });
+      }
+    } catch (error) {
+      console.error("Individual email error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  },
+);
+
+/* =========================================
+   37. ADMIN: SEND ALL RESULT EMAILS
+========================================= */
+
+app.post(
+  "/api/admin/results/send-all-emails",
+  checkAdmin,
+  async function (req, res) {
+    try {
+      const results = await Result.find({
+        emailStatus: {
+          $nin: ["sent", "sending"],
+        },
+      });
+
+      let sent = 0;
+      let failed = 0;
+      let skipped = 0;
+
+      for (const result of results) {
         if (!result.email || !result.email.includes("@")) {
-            return res.status(400).json({
-                success: false,
-                message: "Student email not found"
-            });
-        }
-
-        if (result.emailStatus === "sent") {
-            return res.status(400).json({
-                success: false,
-                message: "Email already sent"
-            });
-        }
-
-        if (result.emailStatus === "sending") {
-            return res.status(409).json({
-                success: false,
-                message: "Email is already sending"
-            });
+          skipped++;
+          continue;
         }
 
         result.emailStatus = "sending";
         await result.save();
 
         try {
-            await sendQuizResult(
-                result.email,
-                result.studentName,
-                result.rollNumber,
-                result.score,
-                result.total,
-                result.percentage
-            );
+          await sendQuizResult(
+            result.email,
+            result.studentName,
+            result.rollNumber,
+            result.score,
+            result.total,
+            result.percentage,
+          );
 
-            result.emailStatus = "sent";
-            result.emailSentAt = new Date();
-            result.emailError = "";
-            await result.save();
+          result.emailStatus = "sent";
+          result.emailSentAt = new Date();
+          result.emailError = "";
 
-            res.json({
-                success: true,
-                message: "Email sent successfully"
-            });
+          await result.save();
 
+          sent++;
         } catch (error) {
-            result.emailStatus = "failed";
-            result.emailError = error.message;
-            await result.save();
+          result.emailStatus = "failed";
+          result.emailError = error.message;
 
-            res.status(500).json({
-                success: false,
-                message: error.message
-            });
+          await result.save();
+
+          failed++;
         }
+      }
 
+      res.json({
+        success: true,
+        sent: sent,
+        failed: failed,
+        skipped: skipped,
+        totalProcessed: results.length,
+      });
     } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        });
+      console.error("Bulk email error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
     }
-});
+  },
+);
 
-
-app.post("/api/admin/results/send-all-emails", checkAdmin, async (req, res) => {
-    try {
-        const results = await Result.find({
-            emailStatus: { $nin: ["sent", "sending"] }
-        });
-
-        let sent = 0;
-        let failed = 0;
-        let skipped = 0;
-
-        for (const result of results) {
-            if (!result.email || !result.email.includes("@")) {
-                skipped++;
-                continue;
-            }
-
-            result.emailStatus = "sending";
-            await result.save();
-
-            try {
-                await sendQuizResult(
-                    result.email,
-                    result.studentName,
-                    result.rollNumber,
-                    result.score,
-                    result.total,
-                    result.percentage
-                );
-
-                result.emailStatus = "sent";
-                result.emailSentAt = new Date();
-                result.emailError = "";
-                await result.save();
-
-                sent++;
-
-            } catch (error) {
-                result.emailStatus = "failed";
-                result.emailError = error.message;
-                await result.save();
-
-                failed++;
-            }
-        }
-
-        res.json({
-            success: true,
-            sent,
-            failed,
-            skipped,
-            totalProcessed: results.length
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        });
-    }
-});
 /* =========================================
-   19. ADMIN: GET STUDENT RESULTS
+   38. ADMIN: GET STUDENT RESULTS
 ========================================= */
 
 app.get("/api/admin/results", checkAdmin, async function (req, res) {
@@ -1328,7 +2688,7 @@ app.get("/api/admin/results", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   20. ADMIN: DELETE ALL RESULTS
+   39. ADMIN: DELETE ALL RESULTS
 ========================================= */
 
 app.delete("/api/admin/results", checkAdmin, async function (req, res) {
@@ -1351,7 +2711,7 @@ app.delete("/api/admin/results", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   21. ADMIN: GET REVIEW SETTING
+   40. ADMIN: GET REVIEW SETTING
 ========================================= */
 
 app.get("/api/admin/review-setting", checkAdmin, async function (req, res) {
@@ -1379,7 +2739,7 @@ app.get("/api/admin/review-setting", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   22. ADMIN: UPDATE REVIEW SETTING
+   41. ADMIN: UPDATE REVIEW SETTING
 ========================================= */
 
 app.post("/api/admin/review-setting", checkAdmin, async function (req, res) {
@@ -1412,7 +2772,7 @@ app.post("/api/admin/review-setting", checkAdmin, async function (req, res) {
 });
 
 /* =========================================
-   23. STUDENT: CHECK REVIEW PERMISSION
+   42. STUDENT: CHECK REVIEW PERMISSION
 ========================================= */
 
 app.get("/api/quiz/review-setting", async function (req, res) {
@@ -1434,7 +2794,7 @@ app.get("/api/quiz/review-setting", async function (req, res) {
 });
 
 /* =========================================
-   24. HEALTH CHECK
+   43. HEALTH CHECK
 ========================================= */
 
 app.get("/api/health", function (req, res) {
@@ -1445,7 +2805,8 @@ app.get("/api/health", function (req, res) {
 });
 
 /* =========================================
-   25. INVALID API ROUTES
+   44. INVALID API ROUTES
+   Keep this AFTER all API routes.
 ========================================= */
 
 app.use("/api", function (req, res) {
@@ -1456,14 +2817,23 @@ app.use("/api", function (req, res) {
 });
 
 /* =========================================
-   26. ERROR HANDLER
+   45. ERROR HANDLER
+   Keep this AFTER the 404 handler.
 ========================================= */
 
 app.use(function (error, req, res, next) {
-  console.error("Server error:", error);
+  console.error("Server error:", error.message);
 
   if (res.headersSent) {
     return next(error);
+  }
+
+  if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "Invalid or empty JSON body. Select Body → raw → JSON in Postman.",
+    });
   }
 
   res.status(500).json({
@@ -1473,20 +2843,21 @@ app.use(function (error, req, res, next) {
 });
 
 /* =========================================
-   27. CONNECT MONGODB AND START SERVER
-========================================= */
-
-/* =========================================
-   START SERVER AND CONNECT MONGODB
+   46. CONNECT MONGODB AND START SERVER
 ========================================= */
 
 async function startServer() {
   try {
+    if (!process.env.MONGO_URI) {
+      throw new Error("MONGO_URI is missing from .env.");
+    }
+
     console.log("Connecting to MongoDB...");
 
     await mongoose.connect(process.env.MONGO_URI);
 
     console.log("MongoDB connected successfully.");
+    console.log("Database:", mongoose.connection.name);
 
     const PORT = process.env.PORT || 3001;
 
@@ -1495,12 +2866,13 @@ async function startServer() {
       console.log("Testzen Server Started");
       console.log("Server: http://localhost:" + PORT);
       console.log("Quiz page: http://localhost:" + PORT);
-      console.log("React Admin: http://localhost:5173/admin");
+      console.log("React Admin: http://localhost:" + PORT + "/2026admin");
       console.log("Old Admin: http://localhost:" + PORT + "/import.html");
       console.log("=================================");
     });
   } catch (error) {
     console.error("Server startup error:", error);
+    process.exit(1);
   }
 }
 

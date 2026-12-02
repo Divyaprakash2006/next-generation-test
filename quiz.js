@@ -18,6 +18,9 @@ let resultSubmitting = false;
 let reviewEnabled = false;
 let confirmAction = null;
 let palettePage = 0;
+// Coding submission protection
+window.codingSubmissionInProgress = false;
+window.codingExamCompleted = false;
 
 const QUESTIONS_PER_PALETTE_PAGE = 12;
 const TOKEN_KEY = "quizStudentToken";
@@ -92,12 +95,48 @@ function setScreen(screenId) {
     screenIds.forEach(function (id) {
         const element = getElement(id);
         if (element) {
-            element.style.display = id === screenId ? "block" : "none";
+            if (id === screenId) {
+                element.style.display = id === "noQuestions" ? "flex" : "block";
+            } else {
+                element.style.display = "none";
+            }
         }
     });
 }
 
+function getCodingCount() {
+    if (typeof window.getCodingQuestionsCount === "function") {
+        return Number(window.getCodingQuestionsCount()) || 0;
+    }
 
+    return 0;
+}
+
+function hasAnyQuestions() {
+    return questions.length > 0 || getCodingCount() > 0;
+}
+
+function restoreQuizTitle() {
+    const titleElement = getElement("testTitle");
+
+    if (titleElement && !titleElement.textContent.trim()) {
+        titleElement.textContent =
+            localStorage.getItem("quizTitle") || "Online Examination";
+    }
+}
+
+
+/* =========================================
+   LOAD STUDENT CODING QUESTIONS
+========================================= */
+
+function loadStudentCodingQuestions() {
+    if (typeof window.loadCodingQuestions === "function") {
+        return window.loadCodingQuestions();
+    }
+
+    return Promise.resolve(0);
+}
 /* =========================================
    3. PAGE INITIALIZATION
 ========================================= */
@@ -142,16 +181,7 @@ async function fetchTestTitle() {
     }
 }
 
-function restoreQuizTitle() {
-   
-    const titleElement = getElement("testTitle");
 
- 
-
-    if (titleElement && !titleElement.textContent.trim()) {
-        titleElement.textContent = title;
-    }
-}
 
 
 /* =========================================
@@ -181,10 +211,14 @@ async function loadQuestionsFromServer() {
     }
 
     try {
-        const response = await fetch("/api/quiz/questions");
-        const data = await response.json();
+        const [mcqResponse] = await Promise.all([
+            fetch("/api/quiz/questions", { cache: "no-store" }),
+            loadStudentCodingQuestions()
+        ]);
 
-        if (!response.ok || !data.success) {
+        const data = await mcqResponse.json();
+
+        if (!mcqResponse.ok || !data.success) {
             throw new Error(data.message || "Unable to load questions.");
         }
 
@@ -192,10 +226,14 @@ async function loadQuestionsFromServer() {
             ? data.questions
             : [];
 
-        localStorage.setItem(
-            QUESTIONS_CACHE_KEY,
-            JSON.stringify(questions)
-        );
+        if (questions.length > 0) {
+            localStorage.setItem(
+                QUESTIONS_CACHE_KEY,
+                JSON.stringify(questions)
+            );
+        } else {
+            localStorage.removeItem(QUESTIONS_CACHE_KEY);
+        }
 
         updateQuestionCount();
 
@@ -208,6 +246,12 @@ async function loadQuestionsFromServer() {
     }
 
     restoreQuizTitle();
+
+    // If admin deleted all MCQ and coding questions, show empty state.
+    if (!hasAnyQuestions()) {
+        showCorrectScreen();
+        return;
+    }
 
     // A completed student must not see the start screen again.
     if (studentName && isQuizCompleted()) {
@@ -241,36 +285,44 @@ function updateQuestionCount() {
 }
 
 
+
 /* =========================================
    6. STUDENT SCREENS AND LOGIN
 ========================================= */
 
 function showCorrectScreen() {
+    if (!hasAnyQuestions()) {
+        if (typeof window.closeCodingExam === "function") {
+            window.closeCodingExam();
+        }
+
+        quizStarted = false;
+        setScreen("noQuestions");
+        return;
+    }
+
     if (studentName && isQuizCompleted()) {
         showThankYouScreen();
         return;
     }
 
-    if (questions.length === 0) {
-        setScreen("noQuestions");
-    } else {
-        setScreen("startScreen");
-    }
+    setScreen("startScreen");
 
     restoreQuizTitle();
 }
 
 function showPasswordScreen() {
+    if (!hasAnyQuestions()) {
+        showCorrectScreen();
+        return;
+    }
+
     if (studentName && isQuizCompleted()) {
         showThankYouScreen();
         return;
     }
 
-    if (questions.length === 0) {
-        showCorrectScreen();
-        return;
-    }
-
+    // Allow login for both MCQ and coding examinations.
     setScreen("passwordScreen");
 
     const rollInput = getElement("studentRollNumber");
@@ -322,6 +374,26 @@ async function verifyPassword() {
         localStorage.setItem(TOKEN_KEY, studentToken);
         localStorage.setItem(ROLL_KEY, studentName);
 
+        await Promise.all([
+            (async function () {
+                try {
+                    const qResponse = await fetch("/api/quiz/questions", { cache: "no-store" });
+                    const qData = await qResponse.json();
+                    if (qResponse.ok && qData.success) {
+                        questions = Array.isArray(qData.questions) ? qData.questions : [];
+                    }
+                } catch (err) {
+                    console.error("Question refresh error:", err);
+                }
+            })(),
+            loadStudentCodingQuestions()
+        ]);
+
+        if (!hasAnyQuestions()) {
+            showCorrectScreen();
+            return;
+        }
+
         if (passwordInput) {
             passwordInput.value = "";
         }
@@ -339,7 +411,7 @@ async function verifyPassword() {
             palettePage = 0;
         }
 
-        startQuiz();
+        await startQuiz();
 
     } catch (error) {
         showMessage("passwordMessage", error.message, true);
@@ -352,57 +424,144 @@ async function verifyPassword() {
 ========================================= */
 async function startQuiz() {
 
-    // Check whether the student already completed the quiz
+    if (!hasAnyQuestions()) {
+        showCorrectScreen();
+        return;
+    }
+
     if (studentName && isQuizCompleted()) {
         showThankYouScreen();
         return;
     }
 
-    // Check student login
     if (!studentToken || !studentName) {
         showPasswordScreen();
         return;
     }
 
-    // Check whether questions are available
-    if (questions.length === 0) {
-        showCorrectScreen();
-        return;
-    }
-
     try {
 
-        // Open full-screen before starting the quiz
+        // Enter fullscreen
         if (!document.fullscreenElement) {
             await document.documentElement.requestFullscreen();
         }
 
-        // Verify full-screen is active
         if (!document.fullscreenElement) {
             alert("Full-screen mode is required to start the test.");
             return;
         }
 
-        // Reset submission status
         resultSubmitting = false;
-
-        // Start quiz
         quizStarted = true;
 
-        // Display student roll number
         const studentDisplay = getElement("studentDisplay");
 
         if (studentDisplay) {
-            studentDisplay.textContent = "Roll Number: " + studentName;
+            studentDisplay.textContent =
+                "Roll Number: " + studentName;
         }
 
-        // Show quiz screen
+        // Display student examination screen
         setScreen("quizScreen");
 
-        // Save progress
-        saveQuizProgress();
+        const mcqLayout = document.querySelector(".quiz-layout");
+        const codingStartContainer =
+            getElement("codingStartContainer") ||
+            document.querySelector(".coding-start-container");
+        const backToMcqBtn = getElement("backToMcqBtn");
+        const sectionBadge = getElement("sectionBadge");
+        const codingHeaderTitle = getElement("codingHeaderTitle");
+        const codingCount = getCodingCount();
 
-        // Display current question
+        // 1. CODING-ONLY EXAMINATION (0 MCQ, >= 1 Coding)
+        if (questions.length === 0 && codingCount > 0) {
+
+            if (mcqLayout) {
+                mcqLayout.style.display = "none";
+            }
+
+            if (codingStartContainer) {
+                codingStartContainer.style.display = "none";
+            }
+
+            if (backToMcqBtn) {
+                backToMcqBtn.style.display = "none";
+            }
+
+            if (sectionBadge) {
+                sectionBadge.textContent = "Coding Assessment";
+                sectionBadge.style.display = "inline-block";
+            }
+
+            if (codingHeaderTitle) {
+                codingHeaderTitle.textContent = "Coding Assessment";
+            }
+
+            if (typeof window.openCodingExam === "function") {
+                window.openCodingExam();
+            } else {
+                console.error("Coding exam function not found.");
+            }
+
+            return;
+        }
+
+        // 2. MCQ-ONLY EXAMINATION (>= 1 MCQ, 0 Coding)
+        if (questions.length > 0 && codingCount === 0) {
+
+            if (typeof window.closeCodingExam === "function") {
+                window.closeCodingExam();
+            }
+
+            if (mcqLayout) {
+                mcqLayout.style.display = "";
+            }
+
+            if (codingStartContainer) {
+                codingStartContainer.style.display = "none";
+            }
+
+            if (backToMcqBtn) {
+                backToMcqBtn.style.display = "none";
+            }
+
+            if (sectionBadge) {
+                sectionBadge.textContent = "Section 1: MCQ";
+                sectionBadge.style.display = "inline-block";
+            }
+
+            saveQuizProgress();
+            showQuestion();
+            return;
+        }
+
+        // 3. COMBINED MCQ + CODING EXAMINATION
+        if (typeof window.closeCodingExam === "function") {
+            window.closeCodingExam();
+        }
+
+        if (mcqLayout) {
+            mcqLayout.style.display = "";
+        }
+
+        if (codingStartContainer) {
+            codingStartContainer.style.display = "flex";
+        }
+
+        if (backToMcqBtn) {
+            backToMcqBtn.style.display = "inline-flex";
+        }
+
+        if (sectionBadge) {
+            sectionBadge.textContent = "Section 1: MCQ";
+            sectionBadge.style.display = "inline-block";
+        }
+
+        if (codingHeaderTitle) {
+            codingHeaderTitle.textContent = "Section 2: Coding Assessment";
+        }
+
+        saveQuizProgress();
         showQuestion();
 
     } catch (error) {
@@ -418,6 +577,11 @@ async function startQuiz() {
 
 function showStudentQuiz() {
 
+    if (!hasAnyQuestions()) {
+        showCorrectScreen();
+        return;
+    }
+
     if (studentName && isQuizCompleted()) {
         showThankYouScreen();
         return;
@@ -426,6 +590,7 @@ function showStudentQuiz() {
     // Do not display quiz until full-screen is active
     if (!document.fullscreenElement) {
         quizStarted = false;
+        showCorrectScreen();
         return;
     }
 
@@ -436,13 +601,44 @@ function showStudentQuiz() {
     if (studentDisplay) {
         studentDisplay.textContent = "Roll Number: " + studentName;
     }
+
+    const codingStartContainer =
+        getElement("codingStartContainer") ||
+        document.querySelector(".coding-start-container");
+    const backToMcqBtn = getElement("backToMcqBtn");
+    const codingCount = getCodingCount();
+
+    if (questions.length > 0 && codingCount > 0) {
+        if (codingStartContainer) codingStartContainer.style.display = "flex";
+        if (backToMcqBtn) backToMcqBtn.style.display = "inline-flex";
+    } else {
+        if (codingStartContainer) codingStartContainer.style.display = "none";
+        if (backToMcqBtn) backToMcqBtn.style.display = "none";
+    }
 }
 
 document.addEventListener("fullscreenchange", function () {
 
-    if (!document.fullscreenElement && quizStarted) {
+    // Test is not active
+    if (!quizStarted) return;
 
-        // Save current answer and progress
+    const warning = getElement("fullscreenWarning");
+
+    // Do not show fullscreen warning during coding submission
+    if (
+        window.codingSubmissionInProgress === true ||
+        window.codingExamCompleted === true
+    ) {
+        if (warning) {
+            warning.style.display = "none";
+        }
+
+        return;
+    }
+
+    if (!document.fullscreenElement) {
+
+        // Save MCQ progress
         const selected = document.querySelector(
             'input[name="quizAnswer"]:checked'
         );
@@ -453,15 +649,67 @@ document.addEventListener("fullscreenchange", function () {
 
         saveQuizProgress();
 
-        // Pause quiz
-        quizStarted = false;
+        // Show Resume Test warning
+        if (warning) {
+            warning.style.display = "flex";
+        }
 
-        alert("Warning! Full-screen mode exited. Click Resume Test to continue.");
+    } else {
 
-        setScreen("startScreen");
+        // Fullscreen resumed
+        if (warning) {
+            warning.style.display = "none";
+        }
     }
 
 });
+
+
+async function resumeTestFullscreen() {
+
+    const warning = getElement("fullscreenWarning");
+
+    try {
+
+        if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+        }
+
+        if (warning) {
+            warning.style.display = "none";
+        }
+
+        // Restore the coding editor layout if available.
+        if (
+            window.studentCodingEditor &&
+            typeof window.studentCodingEditor.layout === "function"
+        ) {
+            window.studentCodingEditor.layout();
+        }
+
+    } catch (error) {
+
+        console.error("Resume fullscreen error:", error);
+
+        alert("Unable to resume fullscreen. Please click Resume Test again.");
+
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const resumeButton = getElement("resumeTestButton");
+
+    if (resumeButton) {
+        resumeButton.addEventListener(
+            "click",
+            resumeTestFullscreen
+        );
+    }
+
+});
+
+
 /* =========================================
    8. DISPLAY QUESTION AND OPTIONS
 ========================================= */
@@ -1281,6 +1529,23 @@ function cancelTest() {
             quizStarted = false;
             resultSubmitting = false;
 
+            window.codingSubmissionInProgress = false;
+            window.codingExamCompleted = false;
+            window.codingExamSubmitted = false;
+
+            if (typeof window.closeCodingExam === "function") {
+                window.closeCodingExam({ reset: true });
+            }
+
+            const warning = getElement("fullscreenWarning");
+            if (warning) {
+                warning.style.display = "none";
+            }
+
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(function () {});
+            }
+
             studentToken = "";
             studentName = "";
 
@@ -1291,6 +1556,10 @@ function cancelTest() {
         }
     );
 }
+
+
+
+
 
 function restartQuiz() {
     // A completed quiz cannot be restarted by the student.
@@ -1383,3 +1652,9 @@ window.addEventListener("beforeunload", function () {
 
     saveQuizProgress();
 });
+
+window.getMcqQuestionsCount = function () {
+    return questions.length;
+};
+
+window.showConfirmation = showConfirmation;

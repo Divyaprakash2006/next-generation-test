@@ -1016,3 +1016,654 @@ body.quiz-active .quiz-top-bar {
 *::after {
     border-radius: 0 !important;
 }
+
+
+
+/* =========================================
+   22. COMBINED EXAM SWITCH BUTTON & SECTION BADGES
+========================================= */
+
+.quiz-heading-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.section-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    background: #dbeafe;
+    border: 1px solid #93c5fd;
+    color: #1e40af;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.coding-start-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+}
+
+.section-bar-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f766e;
+}
+
+.coding-start-button {
+    background-color: #0f766e;
+    color: #ffffff;
+    font-weight: 600;
+    padding: 9px 18px;
+}
+
+.coding-start-button:hover {
+    background-color: #115e59;
+}
+
+
+.fullscreen-warning {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.85);
+}
+
+.fullscreen-warning-content {
+    width: 100%;
+    max-width: 420px;
+    padding: 30px;
+    background: white;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.fullscreen-warning-content h3 {
+    color: #dc3545;
+    margin-bottom: 12px;
+}
+
+.fullscreen-warning-content p {
+    margin-bottom: 20px;
+}
+
+#resumeTestButton {
+    padding: 12px 25px;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+
+
+/* =========================================
+   24. TESTZEN CODING COMPILER UI
+========================================= */
+
+#codingExamSection {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: calc(100dvh - 155px);
+    min-height: 540px;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    box-sizing: border-box;
+}
+
+/* Header */
+
+#codingExamSection .coding-header {
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 12px 18px;
+    margin: 0;
+    background: #ffffff;
+    border-bottom: 1px solid #dbe3ec;
+    box-sizing: border-box;
+}
+
+#codingExamSection .coding-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 42px;
+}
+
+#codingExamSection .coding-header-title-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+#codingExamSection .coding-header-title-group > span {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+#codingExamSection .coding-back-button {
+    background: #475569;
+    color: #ffffff;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#codingExamSection .coding-back-button:hover {
+    background: #334155;
+}
+
+#codingExamSection .coding-timer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-size: 13px;
+}
+
+#codingExamSection .coding-timer strong {
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Question Navigation */
+
+#codingExamSection .coding-navigation {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+}
+
+#codingExamSection .coding-navigation-title {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 155px;
+    gap: 2px;
+}
+
+#codingExamSection .coding-navigation-title strong {
+    font-size: 14px;
+    color: #111827;
+}
+
+#codingExamSection .coding-navigation-title span {
+    font-size: 12px;
+    color: #64748b;
+}
+
+#codingExamSection .coding-nav-arrow {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0879d1;
+    color: white;
+    font-size: 18px;
+}
+
+#codingExamSection .coding-nav-arrow:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+#codingExamSection #codingQuestionList {
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    flex: 1 1 auto;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: none;
+    background: transparent;
+    scrollbar-width: thin;
+}
+
+#codingExamSection .coding-question-item {
+    display: flex;
+    flex: 0 0 38px;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid #cbd5e1;
+    background: white;
+    color: #334155;
+    font-weight: 700;
+}
+
+#codingExamSection .coding-question-item:hover {
+    background: #f1f5f9;
+}
+
+#codingExamSection .coding-question-item.active {
+    background: #2563eb;
+    color: white;
+    border-color: #2563eb;
+}
+
+#codingExamSection .coding-question-item.submitted {
+    background: #15803d;
+    color: white;
+    border-color: #15803d;
+}
+
+/* Main Two-Column Workspace */
+
+#codingExamSection .coding-main-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    gap: 14px;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 14px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+/* Left Question Panel */
+
+#codingExamSection .coding-question-panel {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: 18px;
+    margin: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: white;
+    border: 1px solid #dbe3ec;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+}
+
+#codingExamSection .coding-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+#codingExamSection .coding-panel-heading h3 {
+    margin: 0;
+    font-size: 19px;
+    color: #0f172a;
+}
+
+#codingExamSection #codingProblemMarks {
+    padding: 4px 10px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#codingExamSection .coding-question-content {
+    line-height: 1.6;
+    color: #1e293b;
+    overflow-wrap: anywhere;
+}
+
+#codingExamSection .coding-question-content h4 {
+    margin: 18px 0 8px;
+    font-size: 14px;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+#codingExamSection #codingProblemDescription {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#codingExamSection .coding-question-content pre {
+    max-width: 100%;
+    padding: 12px;
+    margin: 6px 0 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================
+   RIGHT EDITOR PANEL
+========================================= */
+
+#codingExamSection .coding-editor-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: 14px;
+    margin: 0;
+    background: #ffffff;
+    border: 1px solid #dbe3ec;
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+}
+
+#codingExamSection .coding-editor-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+#codingExamSection .coding-editor-heading h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #0f172a;
+}
+
+#codingExamSection #studentCodingLanguage {
+    min-width: 130px;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Monaco editor */
+
+#codingExamSection #studentCodeEditor {
+    width: 100%;
+    height: 360px;
+    min-height: 280px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid #334155;
+    box-sizing: border-box;
+}
+
+/* =========================================
+   CUSTOM INPUT
+========================================= */
+
+#codingExamSection .coding-custom-input {
+    flex-shrink: 0;
+    margin-top: 12px;
+}
+
+#codingExamSection .coding-custom-input label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+
+#codingExamSection #studentCodingInput {
+    display: block;
+    width: 100%;
+    min-height: 75px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 13px;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
+#codingExamSection .coding-action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    margin-top: 12px;
+}
+
+#codingExamSection .coding-action-buttons button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 125px;
+    min-height: 38px;
+    padding: 9px 18px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: white;
+}
+
+#codingExamSection .coding-action-buttons button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#codingExamSection #studentRunCode {
+    background: #2563eb;
+}
+
+#codingExamSection #studentRunCode:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+#codingExamSection #studentSubmitCode {
+    background: #15803d;
+}
+
+#codingExamSection #studentSubmitCode:hover:not(:disabled) {
+    background: #166534;
+}
+
+/* =========================================
+   EXECUTION OUTPUT
+========================================= */
+
+#codingExamSection .coding-execution-panel {
+    flex-shrink: 0;
+    margin-top: 14px;
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #dbe3ec;
+    box-sizing: border-box;
+}
+
+#codingExamSection .coding-execution-panel h3 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: #0f172a;
+}
+
+#codingExamSection #studentCodingOutput {
+    display: block;
+    width: 100%;
+    min-height: 80px;
+    max-height: 260px;
+    overflow-y: auto;
+    overflow-x: auto;
+    padding: 12px 14px;
+    margin: 0;
+    background: #111827;
+    color: #e2e8f0;
+    border: 1px solid #1e293b;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+
+#codingExamSection #codingSubmissionResult {
+    display: none;
+    width: 100%;
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: #eff6ff;
+    border-left: 4px solid #2563eb;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+
+#codingExamSection #codingSubmissionResult.submission-status-success {
+    background: #ecfdf5;
+    border-left-color: #16a34a;
+}
+
+#codingExamSection #codingSubmissionResult.submission-status-error {
+    background: #fef2f2;
+    border-left-color: #dc2626;
+}
+
+#codingExamSection #codingSubmissionResult.submission-status-info {
+    background: #eff6ff;
+    border-left-color: #2563eb;
+}
+
+#codingExamSection .coding-test-case-results {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+}
+
+#codingExamSection .coding-test-case-item {
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+
+#codingExamSection .coding-test-case-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+}
+
+#codingExamSection .coding-test-passed {
+    color: #15803d;
+    font-weight: 700;
+}
+
+#codingExamSection .coding-test-failed {
+    color: #dc2626;
+    font-weight: 700;
+}
+
+#codingExamSection .coding-test-case-item pre {
+    margin: 8px 0 0;
+    padding: 10px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12px;
+    color: #0f172a;
+}
+
+/* =========================================
+   MOBILE RESPONSIVE
+========================================= */
+
+@media (max-width: 900px) {
+
+    #codingExamSection {
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    #codingExamSection .coding-header {
+        padding: 10px 12px;
+    }
+
+    #codingExamSection .coding-header-top {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    #codingExamSection .coding-navigation {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    #codingExamSection .coding-navigation-title {
+        flex: 0 0 100%;
+    }
+
+    #codingExamSection .coding-main-layout {
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+        padding: 10px;
+    }
+
+    #codingExamSection .coding-question-panel,
+    #codingExamSection .coding-editor-panel {
+        width: 100%;
+        height: auto;
+        overflow: visible;
+    }
+
+    #codingExamSection #studentCodeEditor {
+        height: 320px;
+        min-height: 240px;
+    }
+}
